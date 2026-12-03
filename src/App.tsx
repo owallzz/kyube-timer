@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
+  Award,
   BarChart3,
   Box,
   Check,
@@ -17,6 +18,7 @@ import {
   Settings as SettingsIcon,
   SkipBack,
   SkipForward,
+  Swords,
   Timer as TimerIcon,
   Trophy,
   WifiOff,
@@ -53,6 +55,9 @@ import { SolveDetailModal } from './components/SolveDetailModal';
 import { AverageDetailModal } from './components/AverageDetailModal';
 import { CompetitionBar } from './components/CompetitionBar';
 import { VirtualCubeModal } from './components/VirtualCubeModal';
+import { BattleModal } from './components/BattleModal';
+import { RecordsModal } from './components/RecordsModal';
+import { ScrambleQueueModal } from './components/ScrambleQueueModal';
 import { CommandPalette } from './components/CommandPalette';
 import { ConfettiOverlay } from './components/ConfettiOverlay';
 import { AnalyticsModal } from './components/AnalyticsModal';
@@ -79,6 +84,7 @@ export function App() {
   ]);
   const [scrambleIdx, setScrambleIdx] = useState(0);
   const [scrambleLocked, setScrambleLocked] = useState(false);
+  const [scrambleQueue, setScrambleQueue] = useState<string[]>([]);
   const [activeStepIndex, setActiveStepIndex] = useState<number | null>(null);
 
   // WCA Competition 5-Solve Round state
@@ -101,9 +107,12 @@ export function App() {
   const [selectedSolveId, setSelectedSolveId] = useState<string | null>(null);
   const [avgInspectReq, setAvgInspectReq] = useState<AverageInspectRequest | null>(null);
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
+  const [recordsOpen, setRecordsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [virtualCubeOpen, setVirtualCubeOpen] = useState(false);
+  const [battleOpen, setBattleOpen] = useState(false);
+  const [queueOpen, setQueueOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [confettiCount, setConfettiCount] = useState(0);
@@ -163,9 +172,12 @@ export function App() {
     Boolean(selectedSolveInfo) ||
     Boolean(averageDetail) ||
     analyticsOpen ||
+    recordsOpen ||
     settingsOpen ||
     toolsOpen ||
     virtualCubeOpen ||
+    battleOpen ||
+    queueOpen ||
     commandPaletteOpen ||
     shortcutsOpen ||
     previewExpanded;
@@ -278,15 +290,41 @@ export function App() {
     }
   }, []);
 
-  // Scramble controls
+  // Scramble controls (automatically pulls from Scramble Queue if active!)
   const pushNewScramble = useCallback(
     (puzzleOverride?: PuzzleType) => {
+      if (!puzzleOverride && scrambleQueue.length > 0) {
+        const [nextFromQueue, ...rest] = scrambleQueue;
+        setScrambleQueue(rest);
+        setScrambleHistory((prev) => [
+          ...prev.slice(Math.max(0, prev.length - 25), scrambleIdx + 1),
+          nextFromQueue,
+        ]);
+        setScrambleIdx((prev) => Math.min(prev + 1, 25));
+        return;
+      }
       const targetPuzzle = puzzleOverride ?? activeSession.puzzle;
       const next = generateScramble(targetPuzzle);
       setScrambleHistory((prev) => [...prev.slice(Math.max(0, prev.length - 25), scrambleIdx + 1), next]);
       setScrambleIdx((prev) => Math.min(prev + 1, 25));
     },
-    [activeSession.puzzle, scrambleIdx]
+    [activeSession.puzzle, scrambleIdx, scrambleQueue]
+  );
+
+  const handleLoadScrambleQueue = useCallback(
+    (list: string[]) => {
+      if (list.length === 0) return;
+      const [first, ...rest] = list;
+      setScrambleQueue(rest);
+      setScrambleLocked(false);
+      setScrambleHistory((prev) => [...prev.slice(0, scrambleIdx + 1), first]);
+      setScrambleIdx((i) => i + 1);
+      pushToast({
+        title: `Queued ${list.length} scramble${list.length === 1 ? '' : 's'}`,
+        description: 'Advances automatically after each solve.',
+      });
+    },
+    [pushToast, scrambleIdx]
   );
 
   const handleNextScramble = useCallback(() => {
@@ -460,9 +498,16 @@ export function App() {
       }
 
       if (!scrambleLocked && !payload.scrambleOverride) {
-        const nextScr = generateScramble(activeSession.puzzle);
-        setScrambleHistory((prev) => [...prev.slice(-24), nextScr]);
-        setScrambleIdx((prev) => Math.min(prev + 1, 24));
+        if (scrambleQueue.length > 0) {
+          const [nextFromQueue, ...rest] = scrambleQueue;
+          setScrambleQueue(rest);
+          setScrambleHistory((prev) => [...prev.slice(-24), nextFromQueue]);
+          setScrambleIdx((prev) => Math.min(prev + 1, 24));
+        } else {
+          const nextScr = generateScramble(activeSession.puzzle);
+          setScrambleHistory((prev) => [...prev.slice(-24), nextScr]);
+          setScrambleIdx((prev) => Math.min(prev + 1, 24));
+        }
       }
     },
     [
@@ -474,6 +519,7 @@ export function App() {
       currentScramble,
       pushToast,
       scrambleLocked,
+      scrambleQueue,
       settings.decimals,
       settings.pbConfetti,
       settings.soundEnabled,
@@ -526,6 +572,25 @@ export function App() {
                 ...s,
                 solves: s.solves.map((sol) =>
                   sol.id === solveId ? { ...sol, comment: cleaned } : sol
+                ),
+              }
+            : s
+        )
+      );
+    },
+    [activeSession.id]
+  );
+
+  const handleUpdateSolveReconstruction = useCallback(
+    (solveId: string, reconstruction: string) => {
+      const cleaned = reconstruction.trim() ? reconstruction : undefined;
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.id === activeSession.id
+            ? {
+                ...s,
+                solves: s.solves.map((sol) =>
+                  sol.id === solveId ? { ...sol, reconstruction: cleaned } : sol
                 ),
               }
             : s
@@ -713,6 +778,15 @@ export function App() {
       } else if (e.key.toLowerCase() === 'v') {
         e.preventDefault();
         setVirtualCubeOpen(true);
+      } else if (e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        setBattleOpen(true);
+      } else if (e.key.toLowerCase() === 'r') {
+        e.preventDefault();
+        setRecordsOpen(true);
+      } else if (e.key.toLowerCase() === 'q') {
+        e.preventDefault();
+        setQueueOpen(true);
       }
     };
 
@@ -898,7 +972,17 @@ export function App() {
               style={{ color: 'var(--text-secondary)' }}
             >
               <Box className="w-3.5 h-3.5" />
-              <span>Virtual 3D</span>
+              <span>Virtual</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setBattleOpen(true)}
+              title="1v1 Local Battle Arena (B)"
+              className="row-hover inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              <Swords className="w-3.5 h-3.5" />
+              <span>1v1</span>
             </button>
           </div>
 
@@ -924,17 +1008,17 @@ export function App() {
               type="button"
               onClick={() => setCommandPaletteOpen(true)}
               title="Command Palette (Ctrl+K)"
-              className="hidden xl:inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs cursor-pointer row-hover"
+              className="inline-flex items-center gap-2 px-2 xl:px-2.5 py-1.5 rounded-xl text-xs cursor-pointer row-hover"
               style={{
                 backgroundColor: 'var(--surface)',
                 border: '1px solid var(--border)',
                 color: 'var(--text-muted)',
               }}
             >
-              <Command className="w-3 h-3" />
-              <span>Actions</span>
+              <Command className="w-3.5 h-3.5 xl:w-3 xl:h-3" />
+              <span className="hidden xl:inline">Actions</span>
               <kbd
-                className="font-mono-timer text-[10px] px-1.5 py-0.5 rounded"
+                className="hidden xl:inline font-mono-timer text-[10px] px-1.5 py-0.5 rounded"
                 style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-secondary)' }}
               >
                 Ctrl+K
@@ -948,6 +1032,17 @@ export function App() {
                 border: '1px solid var(--border)',
               }}
             >
+              <button
+                type="button"
+                onClick={() => setRecordsOpen(true)}
+                title="All-Time Personal Bests & Milestones (R)"
+                className="row-hover inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                <Award className="w-3.5 h-3.5" />
+                <span className="hidden xl:inline">Records</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setAnalyticsOpen(true)}
@@ -1027,7 +1122,7 @@ export function App() {
           }}
         />
 
-        {/* Scramble Bar with clickable move step & Optimal Cross Hint */}
+        {/* Scramble Bar with clickable move step, Queue & Optimal Cross Hint */}
         <ScrambleBar
           puzzle={activeSession.puzzle}
           scramble={currentScramble}
@@ -1035,8 +1130,10 @@ export function App() {
           locked={scrambleLocked}
           dimmed={focusDimmed}
           showCrossHintButton={settings.showCrossHint}
+          queueRemaining={scrambleQueue.length}
           activeStepIndex={activeStepIndex}
           onSelectStepIndex={setActiveStepIndex}
+          onOpenQueue={() => setQueueOpen(true)}
           onSelectPuzzle={handleSelectPuzzle}
           onPrevScramble={handlePrevScramble}
           onNextScramble={handleNextScramble}
@@ -1161,6 +1258,7 @@ export function App() {
                 puzzle={activeSession.puzzle}
                 scramble={lightboxScramble}
                 mode={settings.previewMode}
+                colorScheme={settings.colorScheme}
                 interactive3D
               />
             </div>
@@ -1300,6 +1398,7 @@ export function App() {
         onClose={() => setSelectedSolveId(null)}
         onUpdatePenalty={handleUpdateSolvePenalty}
         onUpdateComment={handleUpdateSolveComment}
+        onUpdateReconstruction={handleUpdateSolveReconstruction}
         onDelete={handleDeleteSolve}
         onUseScramble={(scr) => {
           handleCustomScramble(scr);
@@ -1322,6 +1421,13 @@ export function App() {
         settings={settings}
         onClose={() => setAnalyticsOpen(false)}
         onExportCSV={handleExportCSV}
+      />
+
+      <RecordsModal
+        open={recordsOpen}
+        sessions={sessions}
+        settings={settings}
+        onClose={() => setRecordsOpen(false)}
       />
 
       <ToolsModal
@@ -1351,6 +1457,28 @@ export function App() {
         }}
       />
 
+      <BattleModal
+        open={battleOpen}
+        puzzle={activeSession.puzzle}
+        settings={settings}
+        onClose={() => setBattleOpen(false)}
+        onCelebrateWinner={() => {
+          if (settings.pbConfetti) setConfettiCount((c) => c + 1);
+        }}
+      />
+
+      <ScrambleQueueModal
+        open={queueOpen}
+        puzzle={activeSession.puzzle}
+        queue={scrambleQueue}
+        onClose={() => setQueueOpen(false)}
+        onLoadQueue={handleLoadScrambleQueue}
+        onClearQueue={() => {
+          setScrambleQueue([]);
+          pushToast({ title: 'Scramble queue cleared' });
+        }}
+      />
+
       <CommandPalette
         open={commandPaletteOpen}
         sessions={sessions}
@@ -1362,9 +1490,12 @@ export function App() {
         onSelectTheme={(theme) => updateSettings({ theme })}
         onUpdateSettings={updateSettings}
         onOpenAnalytics={() => setAnalyticsOpen(true)}
+        onOpenRecords={() => setRecordsOpen(true)}
         onOpenTools={() => setToolsOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenVirtualCube={() => setVirtualCubeOpen(true)}
+        onOpenBattle={() => setBattleOpen(true)}
+        onOpenQueue={() => setQueueOpen(true)}
         onToggleCompMode={handleToggleCompMode}
         onNextScramble={handleNextScramble}
         onExportJSON={handleExportJSON}

@@ -11,6 +11,7 @@ import {
   X,
   Shuffle,
   Lightbulb,
+  ListOrdered,
 } from 'lucide-react';
 import type { PuzzleType } from '../types';
 import { PUZZLES, getPuzzleMeta } from '../lib/scrambler';
@@ -23,8 +24,10 @@ interface ScrambleBarProps {
   locked: boolean;
   dimmed: boolean;
   showCrossHintButton: boolean;
+  queueRemaining: number;
   activeStepIndex: number | null;
   onSelectStepIndex: (idx: number | null) => void;
+  onOpenQueue: () => void;
   onSelectPuzzle: (puzzle: PuzzleType) => void;
   onPrevScramble: () => void;
   onNextScramble: () => void;
@@ -43,8 +46,10 @@ export function ScrambleBar({
   locked,
   dimmed,
   showCrossHintButton,
+  queueRemaining,
   activeStepIndex,
   onSelectStepIndex,
+  onOpenQueue,
   onSelectPuzzle,
   onPrevScramble,
   onNextScramble,
@@ -227,6 +232,19 @@ export function ScrambleBar({
             style={{ color: copied ? 'var(--ready)' : 'var(--text-secondary)' }}
           >
             {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+          </button>
+          <button
+            type="button"
+            onClick={onOpenQueue}
+            title="Scramble Queue & Batch Generator (Q)"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer"
+            style={{
+              backgroundColor: queueRemaining > 0 ? 'var(--accent-soft)' : 'transparent',
+              color: queueRemaining > 0 ? 'var(--accent)' : 'var(--text-secondary)',
+            }}
+          >
+            <ListOrdered className="w-3.5 h-3.5" />
+            {queueRemaining > 0 && <span className="font-mono-timer">{queueRemaining}</span>}
           </button>
         </div>
 

@@ -10,8 +10,9 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import type { Settings } from '../types';
+import type { ColorSchemeId, Settings } from '../types';
 import { THEMES } from '../lib/themes';
+import { COLOR_SCHEMES } from '../lib/cubeState';
 
 interface SettingsModalProps {
   open: boolean;
@@ -358,6 +359,47 @@ export function SettingsModal({
                             <div className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
                               {t.description}
                             </div>
+                          </div>
+                        </div>
+                        {active && <Check className="w-4 h-4 shrink-0" style={{ color: 'var(--accent)' }} />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Cube Sticker Color Scheme */}
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider mb-2.5" style={{ color: 'var(--text-muted)' }}>
+                  Cube Sticker Color Scheme
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {(Object.keys(COLOR_SCHEMES) as ColorSchemeId[]).map((id) => {
+                    const scheme = COLOR_SCHEMES[id];
+                    const active = settings.colorScheme === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => onUpdateSettings({ colorScheme: id })}
+                        className="flex items-center justify-between gap-2 p-3 rounded-2xl text-left cursor-pointer"
+                        style={{
+                          backgroundColor: 'var(--surface)',
+                          border: active ? '1.5px solid var(--accent)' : '1px solid var(--border)',
+                        }}
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold" style={{ color: 'var(--text)' }}>
+                            {scheme.name}
+                          </div>
+                          <div className="flex items-center gap-1 mt-1.5">
+                            {([0, 2, 1, 5, 4, 3] as const).map((fid) => (
+                              <span
+                                key={fid}
+                                className="w-3.5 h-3.5 rounded-sm border border-black/25"
+                                style={{ backgroundColor: scheme.colors[fid] }}
+                              />
+                            ))}
                           </div>
                         </div>
                         {active && <Check className="w-4 h-4 shrink-0" style={{ color: 'var(--accent)' }} />}

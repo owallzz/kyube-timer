@@ -290,7 +290,12 @@ export function VirtualCubeModal({
             className="w-full h-64 sm:h-72 rounded-2xl p-2 relative"
             style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}
           >
-            <Cube3DView size={3} stateOverride={cube} interactive />
+            <Cube3DView
+              size={3}
+              stateOverride={cube}
+              colorScheme={settings.colorScheme}
+              interactive
+            />
             {status === 'solved' && (
               <div
                 className="animate-pop-in absolute top-3 left-1/2 -translate-x-1/2 px-3.5 py-1 rounded-full text-xs font-bold flex items-center gap-1.5"

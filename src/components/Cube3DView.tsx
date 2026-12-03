@@ -1,11 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
-import { WCA_COLORS, simulateCubeScramble, type CubeState, type FaceId } from '../lib/cubeState';
+import type { ColorSchemeId } from '../types';
+import { getFaceColors, simulateCubeScramble, type CubeState, type FaceId } from '../lib/cubeState';
 
 interface Cube3DViewProps {
   size: number;
   scramble?: string;
   stateOverride?: CubeState;
+  colorScheme?: ColorSchemeId;
   interactive?: boolean;
   className?: string;
   defaultYaw?: number;
@@ -85,11 +87,13 @@ export function Cube3DView({
   size,
   scramble = '',
   stateOverride,
+  colorScheme = 'wca',
   interactive = false,
   className = '',
   defaultYaw = -0.58,
   defaultPitch = 0.44,
 }: Cube3DViewProps) {
+  const palette = getFaceColors(colorScheme);
   const [yaw, setYaw] = useState(defaultYaw);
   const [pitch, setPitch] = useState(defaultPitch);
   const dragRef = useRef<{ active: boolean; x: number; y: number; yaw: number; pitch: number }>({
@@ -186,7 +190,7 @@ export function Cube3DView({
               ],
               n >= 6 ? 0.14 : 0.2
             ),
-            fill: shadeHex(WCA_COLORS[grid[r][c]], shadeFactor),
+            fill: shadeHex(palette[grid[r][c]], shadeFactor),
           });
         }
       }
@@ -201,7 +205,7 @@ export function Cube3DView({
 
     facesOut.sort((a, b) => a.depth - b.depth);
     return facesOut;
-  }, [cubeState, yaw, pitch]);
+  }, [cubeState, palette, yaw, pitch]);
 
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!interactive) return;

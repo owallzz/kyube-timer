@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
-import type { PreviewMode, PuzzleType } from '../types';
+import type { ColorSchemeId, PreviewMode, PuzzleType } from '../types';
 import { getPuzzleMeta } from '../lib/scrambler';
 import {
   PYRAMINX_COLORS,
   SQ1_PIECES,
-  WCA_COLORS,
+  getFaceColors,
   simulateClockScramble,
   simulateCubeScramble,
   simulatePyraminxScramble,
@@ -17,13 +17,23 @@ interface ScramblePreviewProps {
   puzzle: PuzzleType;
   scramble: string;
   mode?: PreviewMode;
+  colorScheme?: ColorSchemeId;
   interactive3D?: boolean;
   className?: string;
   compact?: boolean;
 }
 
-function CubePreview({ size, scramble }: { size: number; scramble: string }) {
+function CubePreview({
+  size,
+  scramble,
+  colorScheme = 'wca',
+}: {
+  size: number;
+  scramble: string;
+  colorScheme?: ColorSchemeId;
+}) {
   const state = useMemo(() => simulateCubeScramble(size, scramble), [size, scramble]);
+  const palette = getFaceColors(colorScheme);
 
   const faceSize = 54;
   const gap = 4;
@@ -70,7 +80,7 @@ function CubePreview({ size, scramble }: { size: number; scramble: string }) {
                   width={cell - stickerGap}
                   height={cell - stickerGap}
                   rx={radius}
-                  fill={WCA_COLORS[colorId]}
+                  fill={palette[colorId]}
                 />
               ))
             )}
@@ -239,8 +249,15 @@ function ClockPreview({ scramble }: { scramble: string }) {
   );
 }
 
-function SkewbPreview({ scramble }: { scramble: string }) {
+function SkewbPreview({
+  scramble,
+  colorScheme = 'wca',
+}: {
+  scramble: string;
+  colorScheme?: ColorSchemeId;
+}) {
   const state = useMemo(() => simulateSkewbScramble(scramble), [scramble]);
+  const palette = getFaceColors(colorScheme);
   const s = 48;
   const gap = 4;
   const pad = 6;
@@ -266,14 +283,14 @@ function SkewbPreview({ scramble }: { scramble: string }) {
         return (
           <g key={faceIdx} transform={`translate(${ox}, ${oy})`}>
             {/* 4 corners */}
-            <polygon points={`0,0 ${h},0 0,${h}`} fill={WCA_COLORS[f[1]]} stroke="#0b0d12" strokeWidth={1.5} />
-            <polygon points={`${h},0 ${s},0 ${s},${h}`} fill={WCA_COLORS[f[2]]} stroke="#0b0d12" strokeWidth={1.5} />
-            <polygon points={`${s},${h} ${s},${s} ${h},${s}`} fill={WCA_COLORS[f[3]]} stroke="#0b0d12" strokeWidth={1.5} />
-            <polygon points={`0,${h} ${h},${s} 0,${s}`} fill={WCA_COLORS[f[4]]} stroke="#0b0d12" strokeWidth={1.5} />
+            <polygon points={`0,0 ${h},0 0,${h}`} fill={palette[f[1]]} stroke="#0b0d12" strokeWidth={1.5} />
+            <polygon points={`${h},0 ${s},0 ${s},${h}`} fill={palette[f[2]]} stroke="#0b0d12" strokeWidth={1.5} />
+            <polygon points={`${s},${h} ${s},${s} ${h},${s}`} fill={palette[f[3]]} stroke="#0b0d12" strokeWidth={1.5} />
+            <polygon points={`0,${h} ${h},${s} 0,${s}`} fill={palette[f[4]]} stroke="#0b0d12" strokeWidth={1.5} />
             {/* Center diamond */}
             <polygon
               points={`${h},0 ${s},${h} ${h},${s} 0,${h}`}
-              fill={WCA_COLORS[f[0]]}
+              fill={palette[f[0]]}
               stroke="#0b0d12"
               strokeWidth={1.5}
             />
@@ -457,6 +474,7 @@ export function ScramblePreview({
   puzzle,
   scramble,
   mode = '2d',
+  colorScheme = 'wca',
   interactive3D = false,
   className = '',
   compact,
@@ -472,13 +490,18 @@ export function ScramblePreview({
     >
       {meta.previewKind === 'cube' &&
         (use3D ? (
-          <Cube3DView size={meta.cubeSize ?? 3} scramble={scramble} interactive={interactive3D} />
+          <Cube3DView
+            size={meta.cubeSize ?? 3}
+            scramble={scramble}
+            colorScheme={colorScheme}
+            interactive={interactive3D}
+          />
         ) : (
-          <CubePreview size={meta.cubeSize ?? 3} scramble={scramble} />
+          <CubePreview size={meta.cubeSize ?? 3} scramble={scramble} colorScheme={colorScheme} />
         ))}
       {meta.previewKind === 'pyraminx' && <PyraminxPreview scramble={scramble} />}
       {meta.previewKind === 'clock' && <ClockPreview scramble={scramble} />}
-      {meta.previewKind === 'skewb' && <SkewbPreview scramble={scramble} />}
+      {meta.previewKind === 'skewb' && <SkewbPreview scramble={scramble} colorScheme={colorScheme} />}
       {meta.previewKind === 'sq1' && <Sq1Preview scramble={scramble} />}
       {meta.previewKind === 'megaminx' && <MegaminxPreview scramble={scramble} />}
     </div>

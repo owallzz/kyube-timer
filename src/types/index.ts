@@ -42,6 +42,8 @@ export interface Solve {
   splits?: number[];
   /** Inspection time used in ms, if inspection was active */
   inspectionTime?: number;
+  /** Optional SpeedCubeDB-style move reconstruction with // comments */
+  reconstruction?: string;
 }
 
 export interface Session {
@@ -64,6 +66,7 @@ export type TimerUpdateMode = 'live' | 'seconds' | 'hidden';
 export type TimerInputMode = 'timer' | 'manual' | 'stackmat';
 export type PreviewMode = '2d' | '3d';
 export type TouchpadMode = 'single' | 'two-hand';
+export type ColorSchemeId = 'wca' | 'high-contrast' | 'pastel' | 'colorblind';
 
 export interface AlgMasteryRecord {
   status: 'unseen' | 'learning' | 'mastered';
@@ -94,6 +97,8 @@ export interface Settings {
   showScramblePreview: boolean;
   /** 2D net vs Interactive 3D cube preview */
   previewMode: PreviewMode;
+  /** Cube sticker color scheme */
+  colorScheme: ColorSchemeId;
   /** Single full-screen touch vs two-hand Stackmat pad mode */
   touchpadMode: TouchpadMode;
   /** Celebratory confetti burst on Personal Bests */

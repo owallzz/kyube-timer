@@ -21,6 +21,7 @@ export const DEFAULT_SETTINGS: Settings = {
   inputMode: 'timer',
   showScramblePreview: true,
   previewMode: '3d',
+  colorScheme: 'wca',
   touchpadMode: 'single',
   pbConfetti: true,
   showCrossHint: true,

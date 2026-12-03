@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  Award,
   BarChart3,
   Box,
   Download,
   Keyboard,
+  ListOrdered,
   Palette,
   Search,
   Settings as SettingsIcon,
   Shuffle,
+  Swords,
   Timer as TimerIcon,
   Trophy,
   Wrench,
@@ -36,9 +39,12 @@ interface CommandPaletteProps {
   onSelectTheme: (theme: ThemeId) => void;
   onUpdateSettings: (patch: Partial<Settings>) => void;
   onOpenAnalytics: () => void;
+  onOpenRecords: () => void;
   onOpenTools: () => void;
   onOpenSettings: () => void;
   onOpenVirtualCube: () => void;
+  onOpenBattle: () => void;
+  onOpenQueue: () => void;
   onToggleCompMode: () => void;
   onNextScramble: () => void;
   onExportJSON: () => void;
@@ -55,9 +61,12 @@ export function CommandPalette({
   onSelectTheme,
   onUpdateSettings,
   onOpenAnalytics,
+  onOpenRecords,
   onOpenTools,
   onOpenSettings,
   onOpenVirtualCube,
+  onOpenBattle,
+  onOpenQueue,
   onToggleCompMode,
   onNextScramble,
   onExportJSON,
@@ -76,12 +85,36 @@ export function CommandPalette({
         action: onToggleCompMode,
       },
       {
+        id: 'cmd-battle',
+        label: 'Start 1v1 Local Battle Arena',
+        category: 'Modes',
+        keywords: '1v1 versus race head to head multiplayer battle',
+        icon: Swords,
+        action: onOpenBattle,
+      },
+      {
         id: 'cmd-virtual',
         label: 'Open 3D Virtual Speedcube Simulator',
         category: 'Modes',
         keywords: 'keyboard cube 3d simulator virtual heise',
         icon: Box,
         action: onOpenVirtualCube,
+      },
+      {
+        id: 'cmd-records',
+        label: 'Open All-Time Personal Bests & Sub-X Milestones',
+        category: 'Navigation',
+        keywords: 'pbs trophies streak records global matrix',
+        icon: Award,
+        action: onOpenRecords,
+      },
+      {
+        id: 'cmd-queue',
+        label: 'Open Scramble Queue & Batch Generator',
+        category: 'Actions',
+        keywords: 'batch list weekly comp paste queue',
+        icon: ListOrdered,
+        action: onOpenQueue,
       },
       {
         id: 'cmd-insp',
@@ -197,6 +230,9 @@ export function CommandPalette({
     onExportJSON,
     onNextScramble,
     onOpenAnalytics,
+    onOpenBattle,
+    onOpenQueue,
+    onOpenRecords,
     onOpenSettings,
     onOpenTools,
     onOpenVirtualCube,

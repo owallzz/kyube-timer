@@ -16,6 +16,8 @@ import {
 } from '../stats';
 import { solveOptimalCross } from '../crossSolver';
 import { CFOP_ALGORITHMS, invertAlgorithm } from '../algorithms';
+import { parseReconstruction } from '../reconstruction';
+import { computeLifetimeSummary } from '../records';
 import { formatSolveTime, formatTime, parseManualTime } from '../format';
 import { exportBackupJSON, parseImportedJSON, DEFAULT_SETTINGS } from '../storage';
 import type { Session, Solve } from '../../types';
@@ -283,5 +285,57 @@ describe('Average Window Detail & Daily Activity', () => {
     const activity = computeDailyActivity(solves, 42);
     expect(activity).toHaveLength(42);
     expect(activity.reduce((s, d) => s + d.count, 0)).toBe(5);
+  });
+});
+
+describe('Solve Reconstruction Parser & Lifetime Records', () => {
+  test('parses SpeedCubeDB syntax with comments, HTM/ETM, and TPS', () => {
+    const recon = `
+      z2 // inspection
+      R' D F' D2 // cross
+      U R U' R' // 1st pair
+      R U R' U' R' F R2 U' R' U' R U R' F' // T-Perm
+    `;
+    const parsed = parseReconstruction(recon, 8000);
+    expect(parsed.steps).toHaveLength(4);
+    expect(parsed.totalHTM).toBe(22); // 4 + 4 + 14 (z2 excluded from HTM)
+    expect(parsed.totalETM).toBe(23); // includes z2
+    expect(parsed.tps).toBe(2.75);
+  });
+
+  test('computes lifetime streaks, cross-session PBs, and Sub-X milestones', () => {
+    const now = Date.now();
+    const sessions: Session[] = [
+      {
+        id: 's1',
+        name: '3x3 Main',
+        puzzle: '333',
+        createdAt: now,
+        solves: [
+          { id: '1', time: 11200, penalty: 'OK', scramble: 'R U', puzzle: '333', timestamp: now - 2 * 86400000 },
+          { id: '2', time: 9800, penalty: 'OK', scramble: 'R U', puzzle: '333', timestamp: now - 86400000 },
+          { id: '3', time: 10400, penalty: 'OK', scramble: 'R U', puzzle: '333', timestamp: now },
+        ],
+      },
+      {
+        id: 's2',
+        name: '2x2',
+        puzzle: '222',
+        createdAt: now,
+        solves: [
+          { id: '4', time: 2100, penalty: 'OK', scramble: 'R U', puzzle: '222', timestamp: now },
+        ],
+      },
+    ];
+    const summary = computeLifetimeSummary(sessions);
+    expect(summary.totalSolves).toBe(4);
+    expect(summary.currentStreakDays).toBe(3);
+    expect(summary.longestStreakDays).toBe(3);
+    expect(summary.recordsByPuzzle).toHaveLength(2);
+    const sub10 = summary.milestones333.find((m) => m.id === 'sub-10');
+    expect(sub10?.achieved).toBe(true);
+    expect(sub10?.achievedBy).toBe('single');
+    const sub8 = summary.milestones333.find((m) => m.id === 'sub-8');
+    expect(sub8?.achieved).toBe(false);
   });
 });

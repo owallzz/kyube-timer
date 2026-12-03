@@ -1,4 +1,6 @@
-// Accurate mathematical state simulators for WCA puzzles for 2D scramble visualization
+import type { ColorSchemeId } from '../types';
+
+// Accurate mathematical state simulators for WCA puzzles for 2D/3D scramble visualization
 
 export type FaceId = 0 | 1 | 2 | 3 | 4 | 5; // U, R, F, D, L, B
 
@@ -11,6 +13,57 @@ export const WCA_COLORS: Record<FaceId, string> = {
   4: '#ff7a18', // L - Vivid Tangerine Orange
   5: '#2575fc', // B - Cobalt Speed Blue
 };
+
+export const COLOR_SCHEMES: Record<
+  ColorSchemeId,
+  { name: string; description: string; colors: Record<FaceId, string> }
+> = {
+  wca: {
+    name: 'WCA Magnetic',
+    description: 'Vivid competition GAN/MoYu stickerless palette',
+    colors: WCA_COLORS,
+  },
+  'high-contrast': {
+    name: 'High-Contrast Black',
+    description: 'Carbon black U-face for extreme indoor visibility',
+    colors: {
+      0: '#1e2430',
+      1: '#ff2e4c',
+      2: '#00e676',
+      3: '#ffee00',
+      4: '#ff8a00',
+      5: '#2979ff',
+    },
+  },
+  pastel: {
+    name: 'Soft Matte Pastel',
+    description: 'Low-glare matte competition pastel shades',
+    colors: {
+      0: '#f8fafc',
+      1: '#fb7185',
+      2: '#4ade80',
+      3: '#fde047',
+      4: '#fb923c',
+      5: '#60a5fa',
+    },
+  },
+  colorblind: {
+    name: 'Colorblind Safe',
+    description: 'Okabe-Ito inspired maximally distinct hues',
+    colors: {
+      0: '#f8fafc', // White
+      1: '#d55e00', // Vermillion
+      2: '#009e73', // Bluish green
+      3: '#f0e442', // Yellow
+      4: '#cc79a7', // Reddish purple
+      5: '#0072b2', // Strong blue
+    },
+  },
+};
+
+export function getFaceColors(scheme: ColorSchemeId = 'wca'): Record<FaceId, string> {
+  return COLOR_SCHEMES[scheme]?.colors ?? WCA_COLORS;
+}
 
 export interface CubeState {
   size: number;

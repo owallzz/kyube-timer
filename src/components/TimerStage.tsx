@@ -1104,6 +1104,7 @@ export function TimerStage({
                   puzzle={puzzle}
                   scramble={previewScramble}
                   mode={settings.previewMode}
+                  colorScheme={settings.colorScheme}
                   compact
                 />
               </div>
