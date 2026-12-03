@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   BarChart3,
+  Bluetooth,
   Box,
   Download,
   Keyboard,
@@ -43,6 +44,7 @@ interface CommandPaletteProps {
   onOpenTools: () => void;
   onOpenSettings: () => void;
   onOpenVirtualCube: () => void;
+  onOpenSmartCube: () => void;
   onOpenBattle: () => void;
   onOpenQueue: () => void;
   onToggleCompMode: () => void;
@@ -65,6 +67,7 @@ export function CommandPalette({
   onOpenTools,
   onOpenSettings,
   onOpenVirtualCube,
+  onOpenSmartCube,
   onOpenBattle,
   onOpenQueue,
   onToggleCompMode,
@@ -83,6 +86,14 @@ export function CommandPalette({
         keywords: 'competition ao5 round official',
         icon: Trophy,
         action: onToggleCompMode,
+      },
+      {
+        id: 'cmd-smart',
+        label: 'Connect Bluetooth Smart Cube (GAN / GoCube / Giiker)',
+        category: 'Modes',
+        keywords: 'bluetooth smart cube gan gocube giiker auto cfop',
+        icon: Bluetooth,
+        action: onOpenSmartCube,
       },
       {
         id: 'cmd-battle',
@@ -234,6 +245,7 @@ export function CommandPalette({
     onOpenQueue,
     onOpenRecords,
     onOpenSettings,
+    onOpenSmartCube,
     onOpenTools,
     onOpenVirtualCube,
     onSelectPuzzle,

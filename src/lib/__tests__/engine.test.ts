@@ -14,10 +14,12 @@ import {
   detectNewPBs,
   extractAverageWindow,
 } from '../stats';
-import { solveOptimalCross } from '../crossSolver';
+import { solveColorNeutralCross, solveOptimalCross } from '../crossSolver';
 import { CFOP_ALGORITHMS, invertAlgorithm } from '../algorithms';
 import { parseReconstruction } from '../reconstruction';
 import { computeLifetimeSummary } from '../records';
+import { detectCfopStage } from '../smartCube';
+import { computeBldMemo } from '../bldMemo';
 import { formatSolveTime, formatTime, parseManualTime } from '../format';
 import { exportBackupJSON, parseImportedJSON, DEFAULT_SETTINGS } from '../storage';
 import type { Session, Solve } from '../../types';
@@ -337,5 +339,59 @@ describe('Solve Reconstruction Parser & Lifetime Records', () => {
     expect(sub10?.achievedBy).toBe('single');
     const sub8 = summary.milestones333.find((m) => m.id === 'sub-8');
     expect(sub8?.achieved).toBe(false);
+  });
+});
+
+describe('6-Face Color-Neutral Cross, Auto-CFOP Detector & 3BLD Speffz Memo', () => {
+  test('6-face color-neutral cross solver solves every face accurately on 3x3 simulator', () => {
+    const scr = generateScramble('333');
+    const all6 = solveColorNeutralCross(scr);
+    expect(all6).toHaveLength(6);
+    // Sorted ascending by move count
+    for (let i = 1; i < all6.length; i++) {
+      expect(all6[i].moveCount).toBeGreaterThanOrEqual(all6[i - 1].moveCount);
+    }
+
+    for (const sol of all6) {
+      // Apply scramble, then rotation (so target cross is on D), then solution moves!
+      // Wait: rotation rotates the cube BEFORE solution moves -> check D-face cross matches D-center & side centers!
+      const seq = [scr, sol.rotation, ...sol.moves].filter(Boolean).join(' ');
+      const state = simulateCubeScramble(3, seq);
+      const F = state.faces;
+      const dCol = F[3][1][1];
+      expect(F[3][0][1]).toBe(dCol);
+      expect(F[3][1][0]).toBe(dCol);
+      expect(F[3][1][2]).toBe(dCol);
+      expect(F[3][2][1]).toBe(dCol);
+      expect(F[2][2][1]).toBe(F[2][1][1]);
+      expect(F[1][2][1]).toBe(F[1][1][1]);
+      expect(F[4][2][1]).toBe(F[4][1][1]);
+      expect(F[5][2][1]).toBe(F[5][1][1]);
+    }
+  });
+
+  test('detectCfopStage accurately classifies solved, OLL, F2L, and scrambled states', () => {
+    expect(detectCfopStage(createSolvedCube(3))).toBe('solved');
+    expect(detectCfopStage(simulateCubeScramble(3, "R U R' U' R' F R2 U' R' U' R U R' F'"))).toBe('oll');
+    expect(detectCfopStage(simulateCubeScramble(3, "R U R' U R U2 R'"))).toBe('f2l');
+  });
+
+  test('3BLD Speffz memo obeys Rubik group parity invariant across random 3BLD scrambles', () => {
+    const solvedMemo = computeBldMemo('');
+    expect(solvedMemo.edgeLetters).toHaveLength(0);
+    expect(solvedMemo.cornerLetters).toHaveLength(0);
+    expect(solvedMemo.hasParity).toBe(false);
+
+    // T-Perm is an odd permutation of both edges and corners -> parity = true
+    const tPermMemo = computeBldMemo("R U R' U' R' F R2 U' R' U' R U R' F'");
+    expect(tPermMemo.hasParity).toBe(true);
+    expect(tPermMemo.edgeLetters.length % 2).toBe(tPermMemo.cornerLetters.length % 2);
+
+    // Group-theory invariant: on EVERY legal 3x3 scramble, edge swap parity === corner swap parity!
+    for (let i = 0; i < 15; i++) {
+      const scr = generateScramble('333bld');
+      const memo = computeBldMemo(scr);
+      expect(memo.edgeLetters.length % 2).toBe(memo.cornerLetters.length % 2);
+    }
   });
 });

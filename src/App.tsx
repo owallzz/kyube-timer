@@ -3,6 +3,7 @@ import {
   Activity,
   Award,
   BarChart3,
+  Bluetooth,
   Box,
   Check,
   ChevronLeft,
@@ -55,6 +56,7 @@ import { SolveDetailModal } from './components/SolveDetailModal';
 import { AverageDetailModal } from './components/AverageDetailModal';
 import { CompetitionBar } from './components/CompetitionBar';
 import { VirtualCubeModal } from './components/VirtualCubeModal';
+import { SmartCubeModal } from './components/SmartCubeModal';
 import { BattleModal } from './components/BattleModal';
 import { RecordsModal } from './components/RecordsModal';
 import { ScrambleQueueModal } from './components/ScrambleQueueModal';
@@ -111,6 +113,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [virtualCubeOpen, setVirtualCubeOpen] = useState(false);
+  const [smartCubeOpen, setSmartCubeOpen] = useState(false);
   const [battleOpen, setBattleOpen] = useState(false);
   const [queueOpen, setQueueOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
@@ -176,6 +179,7 @@ export function App() {
     settingsOpen ||
     toolsOpen ||
     virtualCubeOpen ||
+    smartCubeOpen ||
     battleOpen ||
     queueOpen ||
     commandPaletteOpen ||
@@ -189,6 +193,19 @@ export function App() {
   useEffect(() => {
     saveSessions(sessions);
   }, [sessions]);
+
+  // Handle PWA OS Jump-List Shortcut deep links (/?mode=comp|battle|tools|virtual|smart)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const mode = params.get('mode');
+    if (!mode) return;
+    if (mode === 'comp') setCompMode(true);
+    else if (mode === 'battle') setBattleOpen(true);
+    else if (mode === 'tools') setToolsOpen(true);
+    else if (mode === 'virtual') setVirtualCubeOpen(true);
+    else if (mode === 'smart') setSmartCubeOpen(true);
+    window.history.replaceState({}, '', window.location.pathname);
+  }, []);
 
   useEffect(() => {
     saveActiveSessionId(activeSession.id);
@@ -456,6 +473,7 @@ export function App() {
       inspectionTime?: number;
       scrambleOverride?: string;
       comment?: string;
+      reconstruction?: string;
     }) => {
       const newSolve: Solve = {
         id: createId('sol'),
@@ -467,6 +485,7 @@ export function App() {
         splits: payload.splits,
         inspectionTime: payload.inspectionTime,
         comment: payload.comment,
+        reconstruction: payload.reconstruction,
       };
 
       const prevStats = calculateSessionStats(activeSession.solves);
@@ -641,6 +660,64 @@ export function App() {
     handleDeleteSolve(lastSolve.id);
   }, [handleDeleteSolve, lastSolve]);
 
+  const handleBulkDeleteSolves = useCallback(
+    (solveIds: string[]) => {
+      if (solveIds.length === 0) return;
+      const idSet = new Set(solveIds);
+      const sessionId = activeSession.id;
+      const snapshot = activeSession.solves;
+
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.id === sessionId
+            ? { ...s, solves: s.solves.filter((sol) => !idSet.has(sol.id)) }
+            : s
+        )
+      );
+
+      pushToast(
+        {
+          title: `Deleted ${solveIds.length} solve${solveIds.length === 1 ? '' : 's'}`,
+          actionLabel: 'Undo',
+          onAction: () => {
+            setSessions((prev) =>
+              prev.map((s) => (s.id === sessionId ? { ...s, solves: snapshot } : s))
+            );
+          },
+        },
+        6000
+      );
+    },
+    [activeSession.id, activeSession.solves, pushToast]
+  );
+
+  const handleBulkMoveSolves = useCallback(
+    (solveIds: string[], targetSessionId: string) => {
+      if (solveIds.length === 0 || targetSessionId === activeSession.id) return;
+      const idSet = new Set(solveIds);
+      const toMove = activeSession.solves.filter((s) => idSet.has(s.id));
+      const targetName = sessions.find((s) => s.id === targetSessionId)?.name ?? 'Session';
+
+      setSessions((prev) =>
+        prev.map((s) => {
+          if (s.id === activeSession.id) {
+            return { ...s, solves: s.solves.filter((sol) => !idSet.has(sol.id)) };
+          }
+          if (s.id === targetSessionId) {
+            return { ...s, solves: [...s.solves, ...toMove] };
+          }
+          return s;
+        })
+      );
+
+      pushToast({
+        title: `Moved ${toMove.length} solve${toMove.length === 1 ? '' : 's'}`,
+        description: `Transferred to "${targetName}"`,
+      });
+    },
+    [activeSession.id, activeSession.solves, pushToast, sessions]
+  );
+
   const handleCopySummary = useCallback(() => {
     const text = formatSessionSummaryText(
       activeSession,
@@ -778,6 +855,9 @@ export function App() {
       } else if (e.key.toLowerCase() === 'v') {
         e.preventDefault();
         setVirtualCubeOpen(true);
+      } else if (e.key.toLowerCase() === 'g') {
+        e.preventDefault();
+        setSmartCubeOpen(true);
       } else if (e.key.toLowerCase() === 'b') {
         e.preventDefault();
         setBattleOpen(true);
@@ -831,6 +911,8 @@ export function App() {
         }}
         onQuickPenalty={handleQuickTogglePenalty}
         onQuickDeleteSolve={handleDeleteSolve}
+        onBulkDeleteSolves={handleBulkDeleteSolves}
+        onBulkMoveSolves={handleBulkMoveSolves}
         onInspectAverage={(req) => {
           setAvgInspectReq(req);
           setMobileSidebarOpen(false);
@@ -983,6 +1065,16 @@ export function App() {
             >
               <Swords className="w-3.5 h-3.5" />
               <span>1v1</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSmartCubeOpen(true)}
+              title="Bluetooth Smart Cube Studio (G)"
+              className="row-hover inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              <Bluetooth className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">Smart</span>
             </button>
           </div>
 
@@ -1432,6 +1524,7 @@ export function App() {
 
       <ToolsModal
         open={toolsOpen}
+        currentScramble={currentScramble}
         settings={settings}
         stats={stats}
         metroRunning={metroRunning}
@@ -1454,6 +1547,23 @@ export function App() {
             comment: `Virtual 3D (${moves} HTM)`,
           });
           pushToast({ title: 'Virtual 3D solve saved to session!' });
+        }}
+      />
+
+      <SmartCubeModal
+        open={smartCubeOpen}
+        settings={settings}
+        onClose={() => setSmartCubeOpen(false)}
+        onSaveSmartSolve={(payload) => {
+          handleCompleteSolve({
+            time: payload.time,
+            penalty: 'OK',
+            splits: payload.splits,
+            scrambleOverride: payload.scramble,
+            reconstruction: payload.reconstruction,
+            comment: payload.comment,
+          });
+          pushToast({ title: 'Smart Cube solve + reconstruction saved!' });
         }}
       />
 
@@ -1494,6 +1604,7 @@ export function App() {
         onOpenTools={() => setToolsOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenVirtualCube={() => setVirtualCubeOpen(true)}
+        onOpenSmartCube={() => setSmartCubeOpen(true)}
         onOpenBattle={() => setBattleOpen(true)}
         onOpenQueue={() => setQueueOpen(true)}
         onToggleCompMode={handleToggleCompMode}

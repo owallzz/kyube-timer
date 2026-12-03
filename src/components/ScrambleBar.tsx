@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import type { PuzzleType } from '../types';
 import { PUZZLES, getPuzzleMeta } from '../lib/scrambler';
-import { solveOptimalCross } from '../lib/crossSolver';
+import { solveColorNeutralCross } from '../lib/crossSolver';
 
 interface ScrambleBarProps {
   puzzle: PuzzleType;
@@ -83,10 +83,10 @@ export function ScrambleBar({
     return () => window.removeEventListener('mousedown', onOutside);
   }, [pickerOpen]);
 
-  // Compute optimal cross lazily only when user opens the hint popover!
+  // Compute full 6-face color-neutral optimal cross lazily only when user opens the hint drawer!
   const crossSolutions = useMemo(() => {
     if (!crossOpen || !canSolveCross) return null;
-    return solveOptimalCross(scramble);
+    return solveColorNeutralCross(scramble);
   }, [canSolveCross, crossOpen, scramble]);
 
   const handleCopy = () => {
@@ -365,50 +365,54 @@ export function ScrambleBar({
         </div>
       )}
 
-      {/* Optimal Cross Solver Drawer */}
-      {crossOpen && crossSolutions && (
+      {/* Full 6-Face Color-Neutral Optimal Cross Drawer */}
+      {crossOpen && crossSolutions && crossSolutions.length > 0 && (
         <div
-          className="animate-pop-in mt-2.5 max-w-xl mx-auto rounded-xl px-3.5 py-2.5 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-          style={{
-            backgroundColor: 'var(--surface)',
-            border: '1px solid rgba(251,191,36,0.35)',
-          }}
+          className="studio-card animate-pop-in mt-2.5 max-w-2xl mx-auto rounded-2xl px-4 py-3 text-xs space-y-2"
+          style={{ borderColor: 'rgba(251,191,36,0.35)' }}
         >
-          <div className="space-y-1">
-            {crossSolutions.whiteCross && (
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-slate-100 border border-black/30 shrink-0" />
-                <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                  White (U) [{crossSolutions.whiteCross.moveCount}]:
-                </span>
-                <code className="font-mono-timer font-bold select-text" style={{ color: 'var(--text)' }}>
-                  {crossSolutions.whiteCross.moves.length > 0
-                    ? crossSolutions.whiteCross.moves.join(' ')
-                    : 'Already Solved!'}
-                </code>
-              </div>
-            )}
-            {crossSolutions.yellowCross && (
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-yellow-400 border border-black/30 shrink-0" />
-                <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                  Yellow (D) [{crossSolutions.yellowCross.moveCount}]:
-                </span>
-                <code className="font-mono-timer font-bold select-text" style={{ color: 'var(--text)' }}>
-                  {crossSolutions.yellowCross.moves.length > 0
-                    ? crossSolutions.yellowCross.moves.join(' ')
-                    : 'Already Solved!'}
-                </code>
-              </div>
-            )}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 font-bold uppercase text-[10px] tracking-wider" style={{ color: '#fbbf24' }}>
+              <Lightbulb className="w-3.5 h-3.5" />
+              <span>Color-Neutral Optimal Cross (Hold Cross on Bottom)</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCrossOpen(false)}
+              className="p-1 rounded-lg opacity-65 hover:opacity-100 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setCrossOpen(false)}
-            className="self-end sm:self-center p-1 rounded-lg opacity-65 hover:opacity-100 cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            {crossSolutions.map((sol, idx) => {
+              const isShortest = sol.moveCount === crossSolutions[0].moveCount;
+              return (
+                <div
+                  key={sol.face}
+                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl"
+                  style={{
+                    backgroundColor: idx === 0 ? 'rgba(16,185,129,0.12)' : 'var(--bg-subtle)',
+                    border: idx === 0 ? '1px solid rgba(16,185,129,0.35)' : '1px solid var(--border)',
+                  }}
+                >
+                  <span
+                    className="w-2.5 h-2.5 rounded-full border border-black/30 shrink-0"
+                    style={{ backgroundColor: sol.colorHex }}
+                  />
+                  <span className="font-semibold shrink-0 w-16 truncate" style={{ color: 'var(--text-secondary)' }}>
+                    {sol.face.split(' ')[0]} [{sol.moveCount}]
+                  </span>
+                  <code
+                    className="font-mono-timer font-bold select-text truncate"
+                    style={{ color: isShortest ? 'var(--ready)' : 'var(--text)' }}
+                  >
+                    {[sol.rotation, ...sol.moves].filter(Boolean).join(' ') || 'Solved!'}
+                  </code>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>

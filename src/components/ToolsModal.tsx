@@ -4,10 +4,12 @@ import {
   BookOpen,
   Check,
   Copy,
+  EyeOff,
   Flame,
   Play,
   RotateCcw,
   Search,
+  Shuffle,
   Square,
   Target,
   Wrench,
@@ -17,12 +19,15 @@ import {
 import type { AlgMasteryRecord, SessionStats, Settings } from '../types';
 import { CFOP_ALGORITHMS, type AlgEntry } from '../lib/algorithms';
 import { WCA_COLORS, simulateCubeScramble } from '../lib/cubeState';
+import { computeBldMemo } from '../lib/bldMemo';
+import { generateScramble } from '../lib/scrambler';
 import { loadAlgMastery, saveAlgMastery } from '../lib/storage';
 import { soundEngine } from '../lib/audio';
 import { formatTime } from '../lib/format';
 
 interface ToolsModalProps {
   open: boolean;
+  currentScramble: string;
   settings: Settings;
   stats: SessionStats;
   metroRunning: boolean;
@@ -33,7 +38,7 @@ interface ToolsModalProps {
   onPracticeAlgorithm: (alg: AlgEntry) => void;
 }
 
-type ToolTab = 'algs' | 'drill' | 'metronome' | 'goal';
+type ToolTab = 'algs' | 'drill' | 'bld' | 'metronome' | 'goal';
 type AlgGroupFilter = 'PLL' | 'OLL' | '2-Look OLL' | 'F2L Essentials';
 
 const AUFS = ['', 'U', "U'", 'U2'] as const;
@@ -127,6 +132,7 @@ function TopLayerDiagram({ setup, mode }: { setup: string; mode: 'PLL' | 'OLL' }
 
 export function ToolsModal({
   open,
+  currentScramble,
   settings,
   stats,
   metroRunning,
@@ -137,6 +143,8 @@ export function ToolsModal({
   onPracticeAlgorithm,
 }: ToolsModalProps) {
   const [tab, setTab] = useState<ToolTab>('algs');
+  const [bldScramble, setBldScramble] = useState(currentScramble);
+  const bldMemo = useMemo(() => computeBldMemo(bldScramble), [bldScramble]);
   const [algGroup, setAlgGroup] = useState<AlgGroupFilter>('PLL');
   const [algQuery, setAlgQuery] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -387,6 +395,7 @@ export function ToolsModal({
             [
               ['algs', 'Algorithms (94)', BookOpen],
               ['drill', 'Drill Trainer', Zap],
+              ['bld', '3BLD Speffz', EyeOff],
               ['metronome', 'Metronome', Activity],
               ['goal', 'Target Goal', Target],
             ] as const
@@ -715,6 +724,126 @@ export function ToolsModal({
                     </div>
                   </div>
                 )}
+              </div>
+            </div>
+          )}
+
+          {tab === 'bld' && (
+            <div className="max-w-2xl mx-auto py-2 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold" style={{ color: 'var(--text)' }}>
+                    3x3 Blindfolded Speffz Memo Trainer
+                  </h3>
+                  <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                    Buffers: <strong style={{ color: 'var(--text)' }}>UF (C)</strong> Edges •{' '}
+                    <strong style={{ color: 'var(--text)' }}>UFR (C)</strong> Corners • Official Speffz lettering
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setBldScramble(currentScramble)}
+                    className="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
+                    style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)' }}
+                  >
+                    Use Current
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBldScramble(generateScramble('333bld'))}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer"
+                    style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
+                  >
+                    <Shuffle className="w-3.5 h-3.5" />
+                    New 3BLD Scramble
+                  </button>
+                </div>
+              </div>
+
+              <input
+                type="text"
+                value={bldScramble}
+                onChange={(e) => setBldScramble(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl font-mono-timer text-xs outline-none"
+                style={{
+                  backgroundColor: 'var(--surface)',
+                  border: '1px solid var(--border-strong)',
+                  color: 'var(--text)',
+                }}
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="rounded-2xl p-4 space-y-2" style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                      Edge Letter Pairs ({bldMemo.edgeLetters.length})
+                    </span>
+                    {bldMemo.flippedEdgesCount > 0 && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: 'rgba(245,158,11,0.16)', color: 'var(--warn)' }}>
+                        {bldMemo.flippedEdgesCount} flipped
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {bldMemo.edgePairs.length === 0 ? (
+                      <span className="text-xs" style={{ color: 'var(--ready)' }}>Edges Solved!</span>
+                    ) : (
+                      bldMemo.edgePairs.map((pair, i) => (
+                        <span
+                          key={i}
+                          className="px-2.5 py-1 rounded-lg font-mono-timer text-sm font-bold"
+                          style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+                        >
+                          {pair}
+                        </span>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                <div className="rounded-2xl p-4 space-y-2" style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                      Corner Letter Pairs ({bldMemo.cornerLetters.length})
+                    </span>
+                    {bldMemo.twistedCornersCount > 0 && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: 'rgba(245,158,11,0.16)', color: 'var(--warn)' }}>
+                        {bldMemo.twistedCornersCount} twisted
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {bldMemo.cornerPairs.length === 0 ? (
+                      <span className="text-xs" style={{ color: 'var(--ready)' }}>Corners Solved!</span>
+                    ) : (
+                      bldMemo.cornerPairs.map((pair, i) => (
+                        <span
+                          key={i}
+                          className="px-2.5 py-1 rounded-lg font-mono-timer text-sm font-bold"
+                          style={{ backgroundColor: 'rgba(16,185,129,0.15)', color: 'var(--ready)' }}
+                        >
+                          {pair}
+                        </span>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div
+                className="rounded-xl px-4 py-2.5 flex items-center justify-between text-xs"
+                style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border)' }}
+              >
+                <span style={{ color: 'var(--text-secondary)' }}>
+                  Parity Status:{' '}
+                  <strong style={{ color: bldMemo.hasParity ? 'var(--warn)' : 'var(--ready)' }}>
+                    {bldMemo.hasParity ? 'PARITY (Odd Targets — Ra/Ja/Y swap)' : 'No Parity (Even Targets)'}
+                  </strong>
+                </span>
+                <span className="font-mono-timer" style={{ color: 'var(--text-muted)' }}>
+                  Total Targets: {bldMemo.edgeLetters.length + bldMemo.cornerLetters.length}
+                </span>
               </div>
             </div>
           )}

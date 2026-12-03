@@ -12,6 +12,9 @@ import {
   Check,
   BarChart3,
   Eraser,
+  CheckSquare,
+  Square,
+  ArrowRightLeft,
 } from 'lucide-react';
 import type { Session, SessionStats, Settings, Solve } from '../types';
 import { formatSolveTime, formatTime, getEffectiveTime } from '../lib/format';
@@ -40,6 +43,8 @@ interface SidebarProps {
   onSelectSolve: (solve: Solve) => void;
   onQuickPenalty: (solveId: string, penalty: '+2' | 'DNF') => void;
   onQuickDeleteSolve: (solveId: string) => void;
+  onBulkDeleteSolves: (solveIds: string[]) => void;
+  onBulkMoveSolves: (solveIds: string[], targetSessionId: string) => void;
   onInspectAverage: (req: AverageInspectRequest) => void;
   onOpenAnalytics: () => void;
   onCopySummary: () => void;
@@ -118,6 +123,8 @@ export function Sidebar({
   onSelectSolve,
   onQuickPenalty,
   onQuickDeleteSolve,
+  onBulkDeleteSolves,
+  onBulkMoveSolves,
   onInspectAverage,
   onOpenAnalytics,
   onCopySummary,
@@ -128,6 +135,24 @@ export function Sidebar({
   const [renameDraft, setRenameDraft] = useState(activeSession.name);
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearch, setShowSearch] = useState(false);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [moveMenuOpen, setMoveMenuOpen] = useState(false);
+
+  const toggleSelectId = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const exitSelectMode = () => {
+    setSelectMode(false);
+    setSelectedIds(new Set());
+    setMoveMenuOpen(false);
+  };
 
   const puzzleMeta = getPuzzleMeta(activeSession.puzzle);
   const lastIdx = activeSession.solves.length - 1;
@@ -524,24 +549,114 @@ export function Sidebar({
         </div>
       </div>
 
-      {/* Solve List Header + Search */}
+      {/* Solve List Header + Multi-Select & Search */}
       <div className="px-3.5 pt-2.5 pb-1.5 flex items-center justify-between gap-2">
         <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-          Solves ({activeSession.solves.length})
+          {selectMode ? `${selectedIds.size} Selected` : `Solves (${activeSession.solves.length})`}
         </span>
-        <button
-          type="button"
-          onClick={() => {
-            setShowSearch((s) => !s);
-            if (showSearch) setSearchQuery('');
-          }}
-          className="p-1 rounded-md cursor-pointer transition-colors"
-          style={{ color: showSearch ? 'var(--accent)' : 'var(--text-muted)' }}
-          title="Filter solves"
-        >
-          <Search className="w-3.5 h-3.5" />
-        </button>
+        <div className="flex items-center gap-1">
+          {activeSession.solves.length > 0 && (
+            <button
+              type="button"
+              onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
+              className="p-1 rounded-md cursor-pointer transition-colors"
+              style={{ color: selectMode ? 'var(--accent)' : 'var(--text-muted)' }}
+              title={selectMode ? 'Exit bulk select' : 'Bulk select solves (move / delete)'}
+            >
+              <CheckSquare className="w-3.5 h-3.5" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setShowSearch((s) => !s);
+              if (showSearch) setSearchQuery('');
+            }}
+            className="p-1 rounded-md cursor-pointer transition-colors"
+            style={{ color: showSearch ? 'var(--accent)' : 'var(--text-muted)' }}
+            title="Filter solves"
+          >
+            <Search className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
+
+      {/* Bulk Action Bar */}
+      {selectMode && (
+        <div
+          className="mx-3 mb-2 px-2.5 py-1.5 rounded-xl flex items-center justify-between gap-1 text-[11px] relative"
+          style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border-strong)' }}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              if (selectedIds.size === displayedSolves.length) {
+                setSelectedIds(new Set());
+              } else {
+                setSelectedIds(new Set(displayedSolves.map((d) => d.solve.id)));
+              }
+            }}
+            className="font-semibold cursor-pointer hover:underline"
+            style={{ color: 'var(--accent)' }}
+          >
+            {selectedIds.size === displayedSolves.length ? 'None' : 'All'}
+          </button>
+
+          <div className="flex items-center gap-1">
+            {sessions.length > 1 && (
+              <button
+                type="button"
+                disabled={selectedIds.size === 0}
+                onClick={() => setMoveMenuOpen((o) => !o)}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg font-semibold cursor-pointer disabled:opacity-35"
+                style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text)' }}
+              >
+                <ArrowRightLeft className="w-3 h-3" />
+                Move
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={selectedIds.size === 0}
+              onClick={() => {
+                onBulkDeleteSolves(Array.from(selectedIds));
+                exitSelectMode();
+              }}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg font-semibold cursor-pointer disabled:opacity-35"
+              style={{ backgroundColor: 'rgba(244,63,94,0.16)', color: 'var(--danger)' }}
+            >
+              <Trash2 className="w-3 h-3" />
+              Delete
+            </button>
+          </div>
+
+          {moveMenuOpen && selectedIds.size > 0 && (
+            <div
+              className="studio-modal animate-pop-in absolute left-0 right-0 top-full mt-1 rounded-xl p-1.5 z-40 space-y-0.5"
+            >
+              <div className="px-2 py-0.5 text-[10px] font-bold uppercase" style={{ color: 'var(--text-muted)' }}>
+                Move {selectedIds.size} solve(s) to:
+              </div>
+              {sessions
+                .filter((s) => s.id !== activeSession.id)
+                .map((target) => (
+                  <button
+                    key={target.id}
+                    type="button"
+                    onClick={() => {
+                      onBulkMoveSolves(Array.from(selectedIds), target.id);
+                      exitSelectMode();
+                    }}
+                    className="row-hover w-full text-left px-2 py-1.5 rounded-lg text-xs font-medium cursor-pointer"
+                    style={{ color: 'var(--text)' }}
+                  >
+                    {target.name}
+                  </button>
+                ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {showSearch && (
         <div className="px-3 pb-2">
@@ -589,28 +704,43 @@ export function Sidebar({
                         : 'var(--text-muted)'
                     : 'var(--text-muted)';
 
+              const isChecked = selectedIds.has(solve.id);
+
               return (
                 <div
                   key={solve.id}
-                  onClick={() => onSelectSolve(solve)}
+                  onClick={() => (selectMode ? toggleSelectId(solve.id) : onSelectSolve(solve))}
                   role="button"
                   tabIndex={0}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      onSelectSolve(solve);
+                      if (selectMode) toggleSelectId(solve.id);
+                      else onSelectSolve(solve);
                     }
                   }}
                   className="row-hover group relative w-full grid grid-cols-[2.5rem_1fr_3.6rem] items-center px-2.5 py-1.5 rounded-xl text-left transition-colors cursor-pointer"
                   style={{
-                    backgroundColor: isPB ? 'var(--accent-soft)' : undefined,
+                    backgroundColor: isChecked
+                      ? 'var(--accent-soft)'
+                      : isPB
+                        ? 'var(--accent-soft)'
+                        : undefined,
                   }}
                 >
                   <div className="flex items-center gap-1.5">
-                    <span
-                      className="w-1.5 h-1.5 rounded-full shrink-0 opacity-75"
-                      style={{ backgroundColor: paceColor }}
-                    />
+                    {selectMode ? (
+                      isChecked ? (
+                        <CheckSquare className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent)' }} />
+                      ) : (
+                        <Square className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--text-muted)' }} />
+                      )
+                    ) : (
+                      <span
+                        className="w-1.5 h-1.5 rounded-full shrink-0 opacity-75"
+                        style={{ backgroundColor: paceColor }}
+                      />
+                    )}
                     <span className="font-mono-timer text-[11px]" style={{ color: 'var(--text-muted)' }}>
                       {index + 1}
                     </span>

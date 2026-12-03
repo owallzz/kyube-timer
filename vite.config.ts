@@ -22,6 +22,32 @@ export default defineConfig({
         start_url: '/',
         scope: '/',
         categories: ['games', 'utilities', 'productivity'],
+        shortcuts: [
+          {
+            name: 'WCA Competition Round',
+            short_name: 'Comp Round',
+            description: 'Start a 5-solve official WCA Ao5 round',
+            url: '/?mode=comp',
+          },
+          {
+            name: '1v1 Battle Arena',
+            short_name: '1v1 Battle',
+            description: 'Race head-to-head on the same scramble',
+            url: '/?mode=battle',
+          },
+          {
+            name: 'CFOP Drill Trainer',
+            short_name: 'Drill Trainer',
+            description: 'Practice 57 OLL, 21 PLL & 3BLD Speffz',
+            url: '/?mode=tools',
+          },
+          {
+            name: '3D Virtual Cube',
+            short_name: 'Virtual 3D',
+            description: 'Solve a 3D speedcube with keyboard controls',
+            url: '/?mode=virtual',
+          },
+        ],
         icons: [
           {
             src: 'pwa-192x192.png',

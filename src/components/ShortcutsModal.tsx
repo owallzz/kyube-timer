@@ -18,6 +18,7 @@ const SHORTCUTS: [string, string][] = [
   ['C', 'Toggle WCA 5-Solve Competition Round'],
   ['B', 'Open 1v1 Local Battle Arena'],
   ['V', 'Open 3D Virtual Speedcube Simulator'],
+  ['G', 'Open Bluetooth Smart Cube Studio'],
   ['R', 'Open All-Time PBs & Sub-X Milestones'],
   ['Q', 'Open Scramble Queue & Batch Generator'],
   ['[', 'Collapse / expand desktop sidebar'],

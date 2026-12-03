@@ -191,15 +191,67 @@ function solveFourEdges(
 }
 
 export interface CrossSolution {
-  face: 'Yellow (D)' | 'White (U)';
-  /** Rotation prefix so you hold cross on bottom when executing, or direct moves */
+  face: 'White (U)' | 'Yellow (D)' | 'Green (F)' | 'Blue (B)' | 'Red (R)' | 'Orange (L)';
+  colorHex: string;
+  /** Inspection rotation to hold this cross on D (bottom) */
+  rotation: string;
+  /** Optimal move sequence (in the rotated orientation if rotation is non-empty, or direct U/D) */
   moves: string[];
   moveCount: number;
 }
 
+// Face-mapping tables for whole-cube rotations applied to a scramble so any color moves to D (bottom):
+// When we rotate the cube by `rot` BEFORE solving, a move `M` in the original scramble becomes `rot(M)` in the rotated frame.
+const FACE_REMAP: Record<string, Record<string, string>> = {
+  // Yellow (D) -> already on D
+  '': { U: 'U', D: 'D', R: 'R', L: 'L', F: 'F', B: 'B' },
+  // White (U) -> z2 puts U on D (R<->L, U<->D, F->F, B->B)
+  z2: { U: 'D', D: 'U', R: 'L', L: 'R', F: 'F', B: 'B' },
+  // Green (F) -> x' puts F on D (F->D, D->B, B->U, U->F, R->R, L->L)
+  "x'": { U: 'F', F: 'D', D: 'B', B: 'U', R: 'R', L: 'L' },
+  // Blue (B) -> x puts B on D (B->D, D->F, F->U, U->B, R->R, L->L)
+  x: { U: 'B', B: 'D', D: 'F', F: 'U', R: 'R', L: 'L' },
+  // Red (R) -> z puts R on D (R->D, D->L, L->U, U->R, F->F, B->B)
+  z: { U: 'R', R: 'D', D: 'L', L: 'U', F: 'F', B: 'B' },
+  // Orange (L) -> z' puts L on D (L->D, D->R, R->U, U->L, F->F, B->B)
+  "z'": { U: 'L', L: 'D', D: 'R', R: 'U', F: 'F', B: 'B' },
+};
+
+function remapScramble(scramble: string, rot: string): string {
+  const map = FACE_REMAP[rot];
+  if (!map || rot === '') return scramble;
+  return scramble
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((tok) => {
+      const f = tok[0];
+      const mapped = map[f];
+      return mapped ? mapped + tok.slice(1) : tok;
+    })
+    .join(' ');
+}
+
+function solveDCrossForScramble(scramble: string): string[] | null {
+  ensureTables();
+  const scrMoves = parseScrambleToMoves(scramble);
+  let d0 = 4 * 2;
+  let d1 = 5 * 2;
+  let d2 = 6 * 2;
+  let d3 = 7 * 2;
+
+  for (const m of scrMoves) {
+    const tbl = EDGE_MOVE[m];
+    d0 = tbl[d0];
+    d1 = tbl[d1];
+    d2 = tbl[d2];
+    d3 = tbl[d3];
+  }
+
+  return solveFourEdges([d0, d1, d2, d3], [8, 10, 12, 14], dPair1Prune!, dPair2Prune!, 8);
+}
+
 /**
- * Computes exact optimal 3x3 Cross solutions for both D-face (Yellow in WCA scramble orientation)
- * and U-face (White in WCA scramble orientation — standard speedcuber White Cross!).
+ * Computes exact optimal 3x3 Cross solutions for White (U) and Yellow (D) in WCA orientation.
  */
 export function solveOptimalCross(scramble: string): {
   whiteCross: CrossSolution | null;
@@ -208,7 +260,6 @@ export function solveOptimalCross(scramble: string): {
   ensureTables();
   const scrMoves = parseScrambleToMoves(scramble);
 
-  // Track D-edges (4,5,6,7 = Yellow cross) and U-edges (0,1,2,3 = White cross)
   let d0 = 4 * 2;
   let d1 = 5 * 2;
   let d2 = 6 * 2;
@@ -237,10 +288,47 @@ export function solveOptimalCross(scramble: string): {
 
   return {
     whiteCross: whiteMoves
-      ? { face: 'White (U)', moves: whiteMoves, moveCount: whiteMoves.length }
+      ? { face: 'White (U)', colorHex: '#f8fafc', rotation: '', moves: whiteMoves, moveCount: whiteMoves.length }
       : null,
     yellowCross: yellowMoves
-      ? { face: 'Yellow (D)', moves: yellowMoves, moveCount: yellowMoves.length }
+      ? { face: 'Yellow (D)', colorHex: '#ffd60a', rotation: '', moves: yellowMoves, moveCount: yellowMoves.length }
       : null,
   };
+}
+
+/**
+ * Full 6-Face Color-Neutral Optimal Cross Solver!
+ * Returns all 6 cross solutions sorted by move count (shortest first), each with its exact inspection rotation so the cross is held on D (bottom)!
+ */
+export function solveColorNeutralCross(scramble: string): CrossSolution[] {
+  const configs: {
+    face: CrossSolution['face'];
+    colorHex: string;
+    rotation: string;
+  }[] = [
+    { face: 'White (U)', colorHex: '#f8fafc', rotation: 'z2' },
+    { face: 'Yellow (D)', colorHex: '#ffd60a', rotation: '' },
+    { face: 'Green (F)', colorHex: '#16c964', rotation: "x'" },
+    { face: 'Blue (B)', colorHex: '#2575fc', rotation: 'x' },
+    { face: 'Red (R)', colorHex: '#ef3e4a', rotation: 'z' },
+    { face: 'Orange (L)', colorHex: '#ff7a18', rotation: "z'" },
+  ];
+
+  const results: CrossSolution[] = [];
+  for (const cfg of configs) {
+    const mappedScr = remapScramble(scramble, cfg.rotation);
+    const moves = solveDCrossForScramble(mappedScr);
+    if (moves) {
+      results.push({
+        face: cfg.face,
+        colorHex: cfg.colorHex,
+        rotation: cfg.rotation,
+        moves,
+        moveCount: moves.length,
+      });
+    }
+  }
+
+  results.sort((a, b) => a.moveCount - b.moveCount);
+  return results;
 }
