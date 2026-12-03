@@ -20,6 +20,7 @@ import { parseReconstruction } from '../reconstruction';
 import { computeLifetimeSummary } from '../records';
 import { detectCfopStage } from '../smartCube';
 import { computeBldMemo } from '../bldMemo';
+import { parseMoveAnimSpec, rotateAroundAxis } from '../cubeAnim';
 import { formatSolveTime, formatTime, parseManualTime } from '../format';
 import { exportBackupJSON, parseImportedJSON, DEFAULT_SETTINGS } from '../storage';
 import type { Session, Solve } from '../../types';
@@ -393,5 +394,24 @@ describe('6-Face Color-Neutral Cross, Auto-CFOP Detector & 3BLD Speffz Memo', ()
       const memo = computeBldMemo(scr);
       expect(memo.edgeLetters.length % 2).toBe(memo.cornerLetters.length % 2);
     }
+  });
+
+  test('3D move animation axes & directions match WCA cubeState moves exactly', () => {
+    const roundVec = (v: [number, number, number]) => v.map((x) => Math.round(x));
+    const check = (move: string, input: [number, number, number], expected: [number, number, number]) => {
+      const spec = parseMoveAnimSpec(move, 3);
+      expect(spec).not.toBeNull();
+      expect(roundVec(rotateAroundAxis(input, spec!.axis, spec!.angle))).toEqual(expected);
+    };
+    // F=(0,0,1), U=(0,1,0), R=(1,0,0), L=(-1,0,0), D=(0,-1,0), B=(0,0,-1)
+    check('R', [0, 0, 1], [0, 1, 0]); // R CW: F -> U
+    check("R'", [0, 0, 1], [0, -1, 0]); // R' CCW: F -> D
+    check('L', [0, 0, 1], [0, -1, 0]); // L CW: F -> D
+    check('U', [0, 0, 1], [-1, 0, 0]); // U CW: F -> L
+    check('D', [0, 0, 1], [1, 0, 0]); // D CW: F -> R
+    check('F', [0, 1, 0], [1, 0, 0]); // F CW: U -> R
+    check('B', [0, 1, 0], [-1, 0, 0]); // B CW: U -> L
+    check('M', [0, 0, 1], [0, -1, 0]); // M CW follows L: F -> D
+    check('3Rw', [0, 0, 1], [0, 1, 0]); // Wide R follows R: F -> U
   });
 });

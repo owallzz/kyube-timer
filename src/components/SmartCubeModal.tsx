@@ -28,7 +28,7 @@ import { generateScramble } from '../lib/scrambler';
 import { invertAlgorithm } from '../lib/algorithms';
 import { formatTime } from '../lib/format';
 import { soundEngine } from '../lib/audio';
-import { Cube3DView } from './Cube3DView';
+import { Cube3DView, type LiveMoveAnimation } from './Cube3DView';
 
 interface SmartCubeModalProps {
   open: boolean;
@@ -58,6 +58,8 @@ export function SmartCubeModal({
 
   const [scramble, setScramble] = useState(() => generateScramble('333'));
   const [cube, setCube] = useState<CubeState>(() => createSolvedCube(3));
+  const [liveAnim, setLiveAnim] = useState<LiveMoveAnimation | null>(null);
+  const animSeqRef = useRef(0);
   const [phase, setPhase] = useState<'scrambling' | 'ready' | 'solving' | 'solved'>('ready');
   const [elapsedMs, setElapsedMs] = useState(0);
   const [movesLog, setMovesLog] = useState<string[]>([]);
@@ -95,6 +97,7 @@ export function SmartCubeModal({
       const scr = nextScr ?? generateScramble('333');
       setScramble(scr);
       setCube(startFromScrambled ? simulateCubeScramble(3, scr) : createSolvedCube(3));
+      setLiveAnim(null);
       setPhase('ready');
       phaseRef.current = 'ready';
       setElapsedMs(0);
@@ -113,8 +116,11 @@ export function SmartCubeModal({
       if (phaseRef.current === 'solved') return;
 
       setCube((prev) => {
+        const prevSnap = cloneCubeState(prev);
         const next = cloneCubeState(prev);
         applyCubeMove(next, move);
+        animSeqRef.current += 1;
+        setLiveAnim({ move, fromState: prevSnap, seq: animSeqRef.current });
 
         const now = performance.now();
         if (phaseRef.current === 'ready') {
@@ -411,6 +417,8 @@ export function SmartCubeModal({
               <Cube3DView
                 size={3}
                 stateOverride={cube}
+                liveAnimation={liveAnim}
+                animateDurationMs={140}
                 colorScheme={settings.colorScheme}
                 interactive
               />

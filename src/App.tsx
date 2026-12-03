@@ -101,6 +101,7 @@ export function App() {
   const [previewExpanded, setPreviewExpanded] = useState(false);
   const [previewStep, setPreviewStep] = useState<number | null>(null);
   const [previewPlaying, setPreviewPlaying] = useState(false);
+  const [previewSpeed, setPreviewSpeed] = useState<0.5 | 1 | 2>(1);
   const [previewCopied, setPreviewCopied] = useState(false);
 
   // UI & Modal state
@@ -226,6 +227,7 @@ export function App() {
   // Animated move-by-move playback inside expanded scramble lightbox
   useEffect(() => {
     if (!previewExpanded || !previewPlaying || scrambleTokens.length === 0) return;
+    const tickMs = previewSpeed === 0.5 ? 740 : previewSpeed === 2 ? 270 : 450;
     const id = window.setInterval(() => {
       setPreviewStep((prev) => {
         const cur = prev === null ? 0 : prev;
@@ -235,9 +237,9 @@ export function App() {
         }
         return cur + 1;
       });
-    }, 520);
+    }, tickMs);
     return () => window.clearInterval(id);
-  }, [previewExpanded, previewPlaying, scrambleTokens.length]);
+  }, [previewExpanded, previewPlaying, previewSpeed, scrambleTokens.length]);
 
   // Close lightbox on Escape
   useEffect(() => {
@@ -1351,6 +1353,7 @@ export function App() {
                 scramble={lightboxScramble}
                 mode={settings.previewMode}
                 colorScheme={settings.colorScheme}
+                animateDurationMs={previewSpeed === 0.5 ? 420 : previewSpeed === 2 ? 175 : 280}
                 interactive3D
               />
             </div>
@@ -1426,9 +1429,30 @@ export function App() {
                     </button>
                   </div>
 
-                  <span className="font-mono-timer text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
-                    Move {previewStep ?? scrambleTokens.length} / {scrambleTokens.length}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <div
+                      className="inline-flex rounded-lg p-0.5"
+                      style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}
+                    >
+                      {([0.5, 1, 2] as const).map((sp) => (
+                        <button
+                          key={sp}
+                          type="button"
+                          onClick={() => setPreviewSpeed(sp)}
+                          className="px-2 py-0.5 rounded font-mono-timer text-[11px] font-bold cursor-pointer"
+                          style={{
+                            backgroundColor: previewSpeed === sp ? 'var(--accent-soft)' : 'transparent',
+                            color: previewSpeed === sp ? 'var(--accent)' : 'var(--text-muted)',
+                          }}
+                        >
+                          {sp}x
+                        </button>
+                      ))}
+                    </div>
+                    <span className="font-mono-timer text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
+                      Move {previewStep ?? scrambleTokens.length} / {scrambleTokens.length}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap gap-1 font-mono-timer text-xs">

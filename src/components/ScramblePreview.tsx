@@ -19,6 +19,7 @@ interface ScramblePreviewProps {
   mode?: PreviewMode;
   colorScheme?: ColorSchemeId;
   interactive3D?: boolean;
+  animateDurationMs?: number;
   className?: string;
   compact?: boolean;
 }
@@ -476,6 +477,7 @@ export function ScramblePreview({
   mode = '2d',
   colorScheme = 'wca',
   interactive3D = false,
+  animateDurationMs = 260,
   className = '',
   compact,
 }: ScramblePreviewProps) {
@@ -495,6 +497,7 @@ export function ScramblePreview({
             scramble={scramble}
             colorScheme={colorScheme}
             interactive={interactive3D}
+            animateDurationMs={animateDurationMs}
           />
         ) : (
           <CubePreview size={meta.cubeSize ?? 3} scramble={scramble} colorScheme={colorScheme} />

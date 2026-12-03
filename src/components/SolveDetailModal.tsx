@@ -438,6 +438,7 @@ export function SolveDetailModal({
                     scramble={replayCombinedScramble}
                     mode="3d"
                     colorScheme={settings.colorScheme}
+                    animateDurationMs={replaySpeed === 0.5 ? 400 : replaySpeed === 2 ? 165 : 260}
                     interactive3D
                   />
                 </div>

@@ -11,7 +11,7 @@ import {
 import { generateScramble } from '../lib/scrambler';
 import { formatTime } from '../lib/format';
 import { soundEngine } from '../lib/audio';
-import { Cube3DView } from './Cube3DView';
+import { Cube3DView, type LiveMoveAnimation } from './Cube3DView';
 
 interface VirtualCubeModalProps {
   open: boolean;
@@ -61,6 +61,8 @@ export function VirtualCubeModal({
 }: VirtualCubeModalProps) {
   const [scramble, setScramble] = useState(() => generateScramble('333'));
   const [cube, setCube] = useState<CubeState>(() => simulateCubeScramble(3, scramble));
+  const [liveAnim, setLiveAnim] = useState<LiveMoveAnimation | null>(null);
+  const animSeqRef = useRef(0);
   const [status, setStatus] = useState<'ready' | 'solving' | 'solved'>('ready');
   const [moveCount, setMoveCount] = useState(0);
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -83,6 +85,7 @@ export function VirtualCubeModal({
     const nextScr = generateScramble('333');
     setScramble(nextScr);
     setCube(simulateCubeScramble(3, nextScr));
+    setLiveAnim(null);
     setStatus('ready');
     setMoveCount(0);
     setElapsedMs(0);
@@ -115,8 +118,11 @@ export function VirtualCubeModal({
       if (statusRef.current === 'solved') return;
 
       setCube((prev) => {
+        const prevSnap = cloneCubeState(prev);
         const next = cloneCubeState(prev);
         applyCubeMove(next, move);
+        animSeqRef.current += 1;
+        setLiveAnim({ move, fromState: prevSnap, seq: animSeqRef.current });
 
         const isRot = ROTATIONS.has(move);
 
@@ -163,8 +169,11 @@ export function VirtualCubeModal({
   const applyButtonMove = (mv: string) => {
     if (status === 'solved') return;
     setCube((prev) => {
+      const prevSnap = cloneCubeState(prev);
       const next = cloneCubeState(prev);
       applyCubeMove(next, mv);
+      animSeqRef.current += 1;
+      setLiveAnim({ move: mv, fromState: prevSnap, seq: animSeqRef.current });
       const isRot = ROTATIONS.has(mv);
       if (statusRef.current === 'ready' && !isRot) {
         startRef.current = performance.now();
@@ -293,6 +302,8 @@ export function VirtualCubeModal({
             <Cube3DView
               size={3}
               stateOverride={cube}
+              liveAnimation={liveAnim}
+              animateDurationMs={135}
               colorScheme={settings.colorScheme}
               interactive
             />
