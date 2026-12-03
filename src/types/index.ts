@@ -61,7 +61,14 @@ export type ThemeId =
   | 'paper';
 
 export type TimerUpdateMode = 'live' | 'seconds' | 'hidden';
-export type TimerInputMode = 'timer' | 'manual';
+export type TimerInputMode = 'timer' | 'manual' | 'stackmat';
+export type PreviewMode = '2d' | '3d';
+export type TouchpadMode = 'single' | 'two-hand';
+
+export interface AlgMasteryRecord {
+  status: 'unseen' | 'learning' | 'mastered';
+  times: number[]; // recent drill execution times in ms
+}
 
 export interface Settings {
   theme: ThemeId;
@@ -83,8 +90,18 @@ export interface Settings {
   timerUpdateMode: TimerUpdateMode;
   /** Timer input mode: standard timer or manual typing */
   inputMode: TimerInputMode;
-  /** Show 2D scramble preview on main stage */
+  /** Show scramble preview on main stage */
   showScramblePreview: boolean;
+  /** 2D net vs Interactive 3D cube preview */
+  previewMode: PreviewMode;
+  /** Single full-screen touch vs two-hand Stackmat pad mode */
+  touchpadMode: TouchpadMode;
+  /** Celebratory confetti burst on Personal Bests */
+  pbConfetti: boolean;
+  /** Show optimal 3x3 cross solver hint option */
+  showCrossHint: boolean;
+  /** Collapse desktop sidebar for minimalist wide view */
+  sidebarCollapsed: boolean;
   /** Show quick stats below timer */
   showQuickStats: boolean;
   /** Number of phases for multi-split timing (1 = normal single solve, 2-4 = CFOP/Roux splits) */

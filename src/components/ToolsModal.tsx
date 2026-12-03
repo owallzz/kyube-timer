@@ -1,19 +1,23 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   BookOpen,
   Check,
   Copy,
+  Flame,
   Play,
+  RotateCcw,
   Search,
   Square,
   Target,
   Wrench,
   X,
+  Zap,
 } from 'lucide-react';
-import type { SessionStats, Settings } from '../types';
+import type { AlgMasteryRecord, SessionStats, Settings } from '../types';
 import { CFOP_ALGORITHMS, type AlgEntry } from '../lib/algorithms';
 import { WCA_COLORS, simulateCubeScramble } from '../lib/cubeState';
+import { loadAlgMastery, saveAlgMastery } from '../lib/storage';
 import { soundEngine } from '../lib/audio';
 import { formatTime } from '../lib/format';
 
@@ -21,39 +25,43 @@ interface ToolsModalProps {
   open: boolean;
   settings: Settings;
   stats: SessionStats;
+  metroRunning: boolean;
+  metroBpm: number;
+  onSetMetronome: (running: boolean, bpm: number) => void;
   onClose: () => void;
   onUpdateSettings: (patch: Partial<Settings>) => void;
   onPracticeAlgorithm: (alg: AlgEntry) => void;
 }
 
-type ToolTab = 'algs' | 'metronome' | 'goal';
+type ToolTab = 'algs' | 'drill' | 'metronome' | 'goal';
+type AlgGroupFilter = 'PLL' | 'OLL' | '2-Look OLL' | 'F2L Essentials';
 
-/** Top-layer (U face + surrounding upper ring) SVG diagram for OLL/PLL recognition */
+const AUFS = ['', 'U', "U'", 'U2'] as const;
+
 function TopLayerDiagram({ setup, mode }: { setup: string; mode: 'PLL' | 'OLL' }) {
   const cube = useMemo(() => simulateCubeScramble(3, setup), [setup]);
-  const u = cube.faces[0]; // 3x3
-  const f = cube.faces[2][0]; // top row of F (left->right)
-  const r = cube.faces[1][0]; // top row of R (front->back)
-  const b = cube.faces[5][0]; // top row of B (right->left)
-  const l = cube.faces[4][0]; // top row of L (back->front)
+  const u = cube.faces[0];
+  const f = cube.faces[2][0];
+  const r = cube.faces[1][0];
+  const b = cube.faces[5][0];
+  const l = cube.faces[4][0];
 
   const cell = 18;
   const ox = 14;
   const oy = 14;
   const ring = 6;
 
-  // For OLL mode, highlight U-color (white=0) in yellow-gold & dim other stickers
+  const topCenter = u[1][1];
+
   const colorOf = (faceId: 0 | 1 | 2 | 3 | 4 | 5) => {
     if (mode === 'OLL') {
-      return faceId === 0 ? '#facc15' : '#2c3344';
+      return faceId === topCenter ? '#facc15' : '#2c3344';
     }
-    // PLL mode: yellow top, vibrant side colors
-    return faceId === 0 ? '#facc15' : WCA_COLORS[faceId];
+    return faceId === topCenter ? '#facc15' : WCA_COLORS[faceId];
   };
 
   return (
     <svg viewBox="0 0 82 82" className="w-16 h-16 shrink-0 select-none">
-      {/* Back top row (reversed left-to-right because B col 0 is adjacent to R) */}
       {[0, 1, 2].map((c) => (
         <rect
           key={`b-${c}`}
@@ -65,7 +73,6 @@ function TopLayerDiagram({ setup, mode }: { setup: string; mode: 'PLL' | 'OLL' }
           fill={colorOf(b[2 - c])}
         />
       ))}
-      {/* Front top row */}
       {[0, 1, 2].map((c) => (
         <rect
           key={`f-${c}`}
@@ -77,7 +84,6 @@ function TopLayerDiagram({ setup, mode }: { setup: string; mode: 'PLL' | 'OLL' }
           fill={colorOf(f[c])}
         />
       ))}
-      {/* Left top row (L col 0 is adjacent to B, col 2 adjacent to F) */}
       {[0, 1, 2].map((row) => (
         <rect
           key={`l-${row}`}
@@ -89,7 +95,6 @@ function TopLayerDiagram({ setup, mode }: { setup: string; mode: 'PLL' | 'OLL' }
           fill={colorOf(l[row])}
         />
       ))}
-      {/* Right top row (R col 0 is adjacent to F, col 2 adjacent to B -> reversed for row 0..2) */}
       {[0, 1, 2].map((row) => (
         <rect
           key={`r-${row}`}
@@ -101,8 +106,6 @@ function TopLayerDiagram({ setup, mode }: { setup: string; mode: 'PLL' | 'OLL' }
           fill={colorOf(r[2 - row])}
         />
       ))}
-
-      {/* 3x3 U face */}
       {u.map((row, ri) =>
         row.map((val, ci) => (
           <rect
@@ -126,52 +129,165 @@ export function ToolsModal({
   open,
   settings,
   stats,
+  metroRunning,
+  metroBpm,
+  onSetMetronome,
   onClose,
   onUpdateSettings,
   onPracticeAlgorithm,
 }: ToolsModalProps) {
   const [tab, setTab] = useState<ToolTab>('algs');
-  const [algGroup, setAlgGroup] = useState<'PLL' | '2-Look OLL' | 'F2L Essentials'>('PLL');
+  const [algGroup, setAlgGroup] = useState<AlgGroupFilter>('PLL');
   const [algQuery, setAlgQuery] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [mastery, setMastery] = useState<Record<string, AlgMasteryRecord>>(() => loadAlgMastery());
 
-  // Metronome state
-  const [bpm, setBpm] = useState(120);
+  // Live Algorithm Drill Trainer state
+  const [drillSet, setDrillSet] = useState<'PLL' | '2-Look OLL' | 'OLL' | 'learning'>('PLL');
+  const [drillCase, setDrillCase] = useState<AlgEntry | null>(null);
+  const [drillAuf, setDrillAuf] = useState<string>('');
+  const [drillReveal, setDrillReveal] = useState(false);
+  const [drillPhase, setDrillPhase] = useState<'idle' | 'running'>('idle');
+  const [drillMs, setDrillMs] = useState(0);
+  const [drillSessionCount, setDrillSessionCount] = useState(0);
+  const drillStartRef = useRef<number>(0);
+  const drillRafRef = useRef<number | null>(null);
+
+  // Metronome
   const [accentEvery, setAccentEvery] = useState(4);
-  const [metroRunning, setMetroRunning] = useState(false);
   const [activeBeat, setActiveBeat] = useState(0);
   const tapTimesRef = useRef<number[]>([]);
 
-  // Goal input
+  // Goal
   const [goalInput, setGoalInput] = useState(
     settings.targetTimeMs !== null ? (settings.targetTimeMs / 1000).toString() : ''
   );
 
   useEffect(() => {
+    saveAlgMastery(mastery);
+  }, [mastery]);
+
+  useEffect(() => {
     setGoalInput(settings.targetTimeMs !== null ? (settings.targetTimeMs / 1000).toString() : '');
   }, [settings.targetTimeMs]);
 
+  const drillPool = useMemo(() => {
+    if (drillSet === 'learning') {
+      const learning = CFOP_ALGORITHMS.filter(
+        (a) => mastery[a.id]?.status === 'learning'
+      );
+      return learning.length > 0 ? learning : CFOP_ALGORITHMS.filter((a) => a.group === 'PLL');
+    }
+    return CFOP_ALGORITHMS.filter((a) => a.group === drillSet);
+  }, [drillSet, mastery]);
+
+  const pickNextDrillCase = useCallback(
+    (avoidId?: string) => {
+      if (drillPool.length === 0) return;
+      // Weight toward unmastered / slower cases for smarter spaced repetition
+      const weighted: AlgEntry[] = [];
+      for (const entry of drillPool) {
+        if (drillPool.length > 1 && entry.id === avoidId) continue;
+        const rec = mastery[entry.id];
+        const weight =
+          rec?.status === 'mastered' ? 1 : rec?.status === 'learning' ? 4 : 2;
+        for (let i = 0; i < weight; i++) weighted.push(entry);
+      }
+      const next = weighted[Math.floor(Math.random() * weighted.length)] ?? drillPool[0];
+      const auf = AUFS[Math.floor(Math.random() * AUFS.length)];
+      setDrillCase(next);
+      setDrillAuf(auf);
+      setDrillReveal(false);
+    },
+    [drillPool, mastery]
+  );
+
   useEffect(() => {
-    if (!open) return;
+    if (tab === 'drill' && (!drillCase || !drillPool.some((a) => a.id === drillCase.id))) {
+      pickNextDrillCase();
+    }
+  }, [drillCase, drillPool, pickNextDrillCase, tab]);
+
+  const toggleDrillTimer = useCallback(() => {
+    if (!drillCase) return;
+    if (drillPhase === 'idle') {
+      drillStartRef.current = performance.now();
+      setDrillPhase('running');
+      if (settings.soundEnabled) soundEngine.playStart();
+      const tick = () => {
+        setDrillMs(Math.round(performance.now() - drillStartRef.current));
+        drillRafRef.current = window.requestAnimationFrame(tick);
+      };
+      drillRafRef.current = window.requestAnimationFrame(tick);
+    } else {
+      if (drillRafRef.current !== null) {
+        window.cancelAnimationFrame(drillRafRef.current);
+        drillRafRef.current = null;
+      }
+      const elapsed = Math.max(50, Math.round(performance.now() - drillStartRef.current));
+      setDrillMs(elapsed);
+      setDrillPhase('idle');
+      setDrillSessionCount((c) => c + 1);
+      if (settings.soundEnabled) soundEngine.playStop();
+
+      // Record drill time into mastery
+      const caseId = drillCase.id;
+      setMastery((prev) => {
+        const cur = prev[caseId] ?? { status: 'learning', times: [] };
+        const nextTimes = [...cur.times.slice(-19), elapsed];
+        const nextStatus = cur.status === 'unseen' ? 'learning' : cur.status;
+        return { ...prev, [caseId]: { status: nextStatus, times: nextTimes } };
+      });
+      pickNextDrillCase(caseId);
+    }
+  }, [drillCase, drillPhase, pickNextDrillCase, settings.soundEnabled]);
+
+  useEffect(() => {
+    if (!open) {
+      if (drillRafRef.current !== null) {
+        window.cancelAnimationFrame(drillRafRef.current);
+        drillRafRef.current = null;
+      }
+      setDrillPhase('idle');
+      return;
+    }
+
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (tab === 'drill' && e.code === 'Space') {
+        const target = e.target as HTMLElement | null;
+        if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+        e.preventDefault();
+        if (!e.repeat) toggleDrillTimer();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [open, onClose, tab, toggleDrillTimer]);
 
+  // Sync metronome beat visualization
   useEffect(() => {
     if (metroRunning) {
-      soundEngine.startMetronome(bpm, accentEvery, (beat) => {
+      soundEngine.startMetronome(metroBpm, accentEvery, (beat) => {
         setActiveBeat(beat);
       });
     } else {
       soundEngine.stopMetronome();
     }
-    return () => {
-      // Keep metronome running even if modal closes! Only stop on explicit Stop button
-    };
-  }, [bpm, accentEvery, metroRunning]);
+  }, [metroBpm, accentEvery, metroRunning]);
+
+  const cycleMastery = (id: string) => {
+    setMastery((prev) => {
+      const cur = prev[id] ?? { status: 'unseen', times: [] };
+      const order: AlgMasteryRecord['status'][] = ['unseen', 'learning', 'mastered'];
+      const next = order[(order.indexOf(cur.status) + 1) % order.length];
+      return { ...prev, [id]: { ...cur, status: next } };
+    });
+  };
 
   const filteredAlgs = useMemo(() => {
     const q = algQuery.trim().toLowerCase();
@@ -187,6 +303,13 @@ export function ToolsModal({
     });
   }, [algGroup, algQuery]);
 
+  const groupMasteryStats = useMemo(() => {
+    const inGroup = CFOP_ALGORITHMS.filter((a) => a.group === algGroup);
+    const mastered = inGroup.filter((a) => mastery[a.id]?.status === 'mastered').length;
+    const learning = inGroup.filter((a) => mastery[a.id]?.status === 'learning').length;
+    return { total: inGroup.length, mastered, learning };
+  }, [algGroup, mastery]);
+
   if (!open) return null;
 
   const handleTapTempo = () => {
@@ -199,7 +322,7 @@ export function ToolsModal({
       for (let i = 1; i < taps.length; i++) diffs.push(taps[i] - taps[i - 1]);
       const avgMs = diffs.reduce((a, b) => a + b, 0) / diffs.length;
       const nextBpm = Math.max(40, Math.min(240, Math.round(60000 / avgMs)));
-      setBpm(nextBpm);
+      onSetMetronome(metroRunning, nextBpm);
     }
   };
 
@@ -213,11 +336,15 @@ export function ToolsModal({
     }
   };
 
+  const drillSetupFull = drillCase
+    ? [drillCase.setup, drillAuf].filter(Boolean).join(' ')
+    : '';
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5">
       <div className="fixed inset-0 bg-black/70 backdrop-blur-xs" onClick={onClose} />
       <div
-        className="animate-pop-in relative z-10 w-full max-w-3xl max-h-[88vh] flex flex-col rounded-2xl shadow-2xl overflow-hidden"
+        className="animate-pop-in relative z-10 w-full max-w-4xl max-h-[90vh] flex flex-col rounded-2xl shadow-2xl overflow-hidden"
         style={{
           backgroundColor: 'var(--surface-elevated)',
           border: '1px solid var(--border-strong)',
@@ -240,7 +367,7 @@ export function ToolsModal({
                 Training Toolkit
               </h2>
               <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                CFOP algorithms, F2L lookahead metronome & target pace
+                Full 57 OLL + 21 PLL library, Spaced-Repetition Drill Trainer, Metronome & Goal
               </p>
             </div>
           </div>
@@ -257,12 +384,13 @@ export function ToolsModal({
 
         {/* Tab Bar */}
         <div
-          className="px-5 pt-3 pb-2 flex items-center gap-1.5 shrink-0"
+          className="px-5 pt-2.5 pb-2 flex items-center gap-1.5 overflow-x-auto shrink-0"
           style={{ borderBottom: '1px solid var(--border)' }}
         >
           {(
             [
-              ['algs', 'CFOP Algorithms', BookOpen],
+              ['algs', 'Algorithms (94)', BookOpen],
+              ['drill', 'Drill Trainer', Zap],
               ['metronome', 'Metronome', Activity],
               ['goal', 'Target Goal', Target],
             ] as const
@@ -273,7 +401,7 @@ export function ToolsModal({
                 key={id}
                 type="button"
                 onClick={() => setTab(id)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold shrink-0 transition-colors cursor-pointer"
                 style={{
                   backgroundColor: active ? 'var(--accent-soft)' : 'transparent',
                   color: active ? 'var(--accent)' : 'var(--text-secondary)',
@@ -295,10 +423,10 @@ export function ToolsModal({
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div
-                  className="inline-flex rounded-xl p-0.5 text-xs"
+                  className="inline-flex flex-wrap rounded-xl p-0.5 text-xs"
                   style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}
                 >
-                  {(['PLL', '2-Look OLL', 'F2L Essentials'] as const).map((g) => (
+                  {(['PLL', 'OLL', '2-Look OLL', 'F2L Essentials'] as AlgGroupFilter[]).map((g) => (
                     <button
                       key={g}
                       type="button"
@@ -309,7 +437,7 @@ export function ToolsModal({
                         color: algGroup === g ? 'var(--accent)' : 'var(--text-secondary)',
                       }}
                     >
-                      {g}
+                      {g === 'OLL' ? 'Full OLL (57)' : g === 'PLL' ? 'PLL (21)' : g}
                     </button>
                   ))}
                 </div>
@@ -323,7 +451,7 @@ export function ToolsModal({
                     type="text"
                     value={algQuery}
                     onChange={(e) => setAlgQuery(e.target.value)}
-                    placeholder="Search algorithm..."
+                    placeholder="Search case, shape, or moves..."
                     className="w-full pl-8 pr-3 py-1.5 rounded-xl text-xs outline-none"
                     style={{
                       backgroundColor: 'var(--surface)',
@@ -334,77 +462,263 @@ export function ToolsModal({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {filteredAlgs.map((entry) => (
+              {/* Group Mastery Progress Bar */}
+              <div
+                className="rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-4 text-xs"
+                style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}
+              >
+                <div className="flex items-center gap-3">
+                  <span style={{ color: 'var(--text-secondary)' }}>
+                    Mastered:{' '}
+                    <strong className="font-mono-timer" style={{ color: 'var(--ready)' }}>
+                      {groupMasteryStats.mastered}/{groupMasteryStats.total}
+                    </strong>
+                  </span>
+                  <span style={{ color: 'var(--text-secondary)' }}>
+                    Learning:{' '}
+                    <strong className="font-mono-timer" style={{ color: 'var(--warn)' }}>
+                      {groupMasteryStats.learning}
+                    </strong>
+                  </span>
+                </div>
+                <div className="flex-1 max-w-xs h-2 rounded-full overflow-hidden flex" style={{ backgroundColor: 'var(--bg-subtle)' }}>
                   <div
-                    key={entry.id}
-                    className="rounded-2xl p-3.5 flex items-start gap-3"
                     style={{
-                      backgroundColor: 'var(--surface)',
+                      width: `${(groupMasteryStats.mastered / Math.max(1, groupMasteryStats.total)) * 100}%`,
+                      backgroundColor: 'var(--ready)',
+                    }}
+                  />
+                  <div
+                    style={{
+                      width: `${(groupMasteryStats.learning / Math.max(1, groupMasteryStats.total)) * 100}%`,
+                      backgroundColor: 'var(--warn)',
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {filteredAlgs.map((entry) => {
+                  const rec = mastery[entry.id];
+                  const status = rec?.status ?? 'unseen';
+                  const avgMs =
+                    rec && rec.times.length > 0
+                      ? Math.round(rec.times.reduce((a, b) => a + b, 0) / rec.times.length)
+                      : null;
+                  return (
+                    <div
+                      key={entry.id}
+                      className="rounded-2xl p-3.5 flex items-start gap-3"
+                      style={{
+                        backgroundColor: 'var(--surface)',
+                        border: '1px solid var(--border)',
+                      }}
+                    >
+                      <TopLayerDiagram
+                        setup={entry.setup}
+                        mode={entry.group === 'OLL' || entry.group === '2-Look OLL' ? 'OLL' : 'PLL'}
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <h4 className="text-sm font-bold truncate" style={{ color: 'var(--text)' }}>
+                            {entry.name}
+                          </h4>
+                          <button
+                            type="button"
+                            onClick={() => cycleMastery(entry.id)}
+                            title="Click to cycle mastery status"
+                            className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full shrink-0 cursor-pointer"
+                            style={{
+                              backgroundColor:
+                                status === 'mastered'
+                                  ? 'rgba(16,185,129,0.16)'
+                                  : status === 'learning'
+                                    ? 'rgba(245,158,11,0.16)'
+                                    : 'var(--bg-subtle)',
+                              color:
+                                status === 'mastered'
+                                  ? 'var(--ready)'
+                                  : status === 'learning'
+                                    ? 'var(--warn)'
+                                    : 'var(--text-muted)',
+                            }}
+                          >
+                            {status}
+                          </button>
+                        </div>
+                        <p
+                          className="font-mono-timer text-xs mt-1 leading-relaxed select-text"
+                          style={{ color: 'var(--accent)' }}
+                        >
+                          {entry.alg}
+                        </p>
+                        <div className="flex items-center justify-between gap-2 mt-1">
+                          <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                            {entry.subGroup}
+                            {entry.notes ? ` • ${entry.notes}` : ''}
+                          </span>
+                          {avgMs !== null && (
+                            <span className="font-mono-timer text-[10px] font-semibold" style={{ color: 'var(--ready)' }}>
+                              avg {formatTime(avgMs, 2)}s
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2 mt-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onPracticeAlgorithm(entry);
+                              onClose();
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer"
+                            style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+                          >
+                            <Play className="w-3 h-3" />
+                            <span>Practice</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard?.writeText(entry.alg);
+                              setCopiedId(entry.id);
+                              setTimeout(() => setCopiedId(null), 1300);
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] cursor-pointer"
+                            style={{ color: 'var(--text-secondary)' }}
+                          >
+                            {copiedId === entry.id ? (
+                              <Check className="w-3 h-3 text-emerald-400" />
+                            ) : (
+                              <Copy className="w-3 h-3" />
+                            )}
+                            <span>{copiedId === entry.id ? 'Copied' : 'Copy'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {tab === 'drill' && drillCase && (
+            <div className="max-w-xl mx-auto py-2 space-y-5 text-center">
+              {/* Subset picker */}
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
+                {(
+                  [
+                    ['PLL', 'All 21 PLLs'],
+                    ['2-Look OLL', '2-Look OLL'],
+                    ['OLL', 'Full 57 OLL'],
+                    ['learning', 'My Learning Cases'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setDrillSet(id)}
+                    className="px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
+                    style={{
+                      backgroundColor: drillSet === id ? 'var(--accent-soft)' : 'var(--surface)',
+                      color: drillSet === id ? 'var(--accent)' : 'var(--text-secondary)',
                       border: '1px solid var(--border)',
                     }}
                   >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Active Drill Card */}
+              <div
+                className="rounded-2xl p-6 space-y-4"
+                style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border-strong)' }}
+              >
+                <div className="flex items-center justify-between text-xs" style={{ color: 'var(--text-muted)' }}>
+                  <span className="inline-flex items-center gap-1">
+                    <Flame className="w-3.5 h-3.5 text-amber-400" />
+                    Drilled this session: <strong style={{ color: 'var(--text)' }}>{drillSessionCount}</strong>
+                  </span>
+                  <span>Prioritizes Learning cases automatically</span>
+                </div>
+
+                <div className="text-[11px] font-bold uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>
+                  Apply Setup Scramble (with random AUF)
+                </div>
+
+                <div
+                  className="font-mono-timer text-lg sm:text-xl font-bold select-text leading-relaxed"
+                  style={{ color: 'var(--text)' }}
+                >
+                  {drillSetupFull}
+                </div>
+
+                <div
+                  onClick={toggleDrillTimer}
+                  className="py-5 rounded-2xl cursor-pointer select-none transition-colors"
+                  style={{
+                    backgroundColor:
+                      drillPhase === 'running' ? 'rgba(16,185,129,0.12)' : 'var(--bg-subtle)',
+                    border:
+                      drillPhase === 'running'
+                        ? '1px solid var(--ready)'
+                        : '1px solid var(--border)',
+                  }}
+                >
+                  <div
+                    className="font-mono-timer text-5xl font-bold"
+                    style={{ color: drillPhase === 'running' ? 'var(--ready)' : 'var(--text)' }}
+                  >
+                    {formatTime(drillMs, settings.decimals)}
+                  </div>
+                  <div className="text-xs mt-1.5" style={{ color: 'var(--text-muted)' }}>
+                    {drillPhase === 'running'
+                      ? 'Press Space or Tap to stop & advance'
+                      : 'Press Space or Tap to start recognition + execution timer'}
+                  </div>
+                </div>
+
+                {/* Reveal Solution */}
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setDrillReveal((r) => !r)}
+                    className="px-3.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
+                    style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text)' }}
+                  >
+                    {drillReveal ? 'Hide Answer' : 'Reveal Case & Algorithm'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => pickNextDrillCase(drillCase.id)}
+                    className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
+                    style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Skip Case
+                  </button>
+                </div>
+
+                {drillReveal && (
+                  <div
+                    className="animate-pop-in rounded-xl p-3.5 flex items-center justify-center gap-4 text-left"
+                    style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--border)' }}
+                  >
                     <TopLayerDiagram
-                      setup={entry.setup}
-                      mode={entry.group === '2-Look OLL' ? 'OLL' : 'PLL'}
+                      setup={drillCase.setup}
+                      mode={drillCase.group === 'PLL' ? 'PLL' : 'OLL'}
                     />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-2">
-                        <h4 className="text-sm font-bold truncate" style={{ color: 'var(--text)' }}>
-                          {entry.name}
-                        </h4>
-                        <span
-                          className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md shrink-0"
-                          style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-muted)' }}
-                        >
-                          {entry.subGroup}
-                        </span>
+                    <div>
+                      <div className="text-sm font-bold" style={{ color: 'var(--text)' }}>
+                        {drillCase.name}
                       </div>
-                      <p
-                        className="font-mono-timer text-xs mt-1 leading-relaxed select-text"
-                        style={{ color: 'var(--accent)' }}
-                      >
-                        {entry.alg}
-                      </p>
-                      {entry.notes && (
-                        <p className="text-[11px] mt-1" style={{ color: 'var(--text-muted)' }}>
-                          {entry.notes}
-                        </p>
-                      )}
-                      <div className="flex items-center gap-2 mt-2.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onPracticeAlgorithm(entry);
-                            onClose();
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer"
-                          style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
-                        >
-                          <Play className="w-3 h-3" />
-                          <span>Load Setup</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            navigator.clipboard?.writeText(entry.alg);
-                            setCopiedId(entry.id);
-                            setTimeout(() => setCopiedId(null), 1300);
-                          }}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] cursor-pointer"
-                          style={{ color: 'var(--text-secondary)' }}
-                        >
-                          {copiedId === entry.id ? (
-                            <Check className="w-3 h-3 text-emerald-400" />
-                          ) : (
-                            <Copy className="w-3 h-3" />
-                          )}
-                          <span>{copiedId === entry.id ? 'Copied' : 'Copy'}</span>
-                        </button>
+                      <div className="font-mono-timer text-xs mt-1" style={{ color: 'var(--accent)' }}>
+                        {drillCase.alg}
                       </div>
                     </div>
                   </div>
-                ))}
+                )}
               </div>
             </div>
           )}
@@ -416,17 +730,16 @@ export function ToolsModal({
                   F2L Lookahead Metronome
                 </p>
                 <div className="font-mono-timer text-6xl font-bold mt-2" style={{ color: 'var(--text)' }}>
-                  {bpm}
+                  {metroBpm}
                   <span className="text-base font-medium ml-1.5" style={{ color: 'var(--text-muted)' }}>
                     BPM
                   </span>
                 </div>
                 <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
-                  {(bpm / 60).toFixed(2)} turns per second (TPS)
+                  {(metroBpm / 60).toFixed(2)} turns per second (TPS)
                 </p>
               </div>
 
-              {/* Beat indicator dots */}
               <div className="flex items-center justify-center gap-3">
                 {[0, 1, 2, 3].map((b) => {
                   const isLit = metroRunning && activeBeat % 4 === b;
@@ -448,14 +761,13 @@ export function ToolsModal({
                 })}
               </div>
 
-              {/* BPM slider */}
               <div className="space-y-2">
                 <input
                   type="range"
                   min={40}
                   max={240}
-                  value={bpm}
-                  onChange={(e) => setBpm(Number(e.target.value))}
+                  value={metroBpm}
+                  onChange={(e) => onSetMetronome(metroRunning, Number(e.target.value))}
                   className="w-full accent-violet-500 cursor-pointer"
                 />
                 <div className="flex items-center justify-center gap-1.5 flex-wrap">
@@ -463,11 +775,11 @@ export function ToolsModal({
                     <button
                       key={preset}
                       type="button"
-                      onClick={() => setBpm(preset)}
+                      onClick={() => onSetMetronome(metroRunning, preset)}
                       className="px-2.5 py-1 rounded-lg text-xs font-mono-timer font-semibold cursor-pointer"
                       style={{
-                        backgroundColor: bpm === preset ? 'var(--accent-soft)' : 'var(--surface)',
-                        color: bpm === preset ? 'var(--accent)' : 'var(--text-secondary)',
+                        backgroundColor: metroBpm === preset ? 'var(--accent-soft)' : 'var(--surface)',
+                        color: metroBpm === preset ? 'var(--accent)' : 'var(--text-secondary)',
                         border: '1px solid var(--border)',
                       }}
                     >
@@ -480,7 +792,7 @@ export function ToolsModal({
               <div className="flex items-center justify-center gap-3">
                 <button
                   type="button"
-                  onClick={() => setMetroRunning((r) => !r)}
+                  onClick={() => onSetMetronome(!metroRunning, metroBpm)}
                   className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl text-sm font-bold cursor-pointer"
                   style={{
                     backgroundColor: metroRunning ? 'rgba(244,63,94,0.18)' : 'var(--accent)',
@@ -511,7 +823,7 @@ export function ToolsModal({
                   onChange={(e) => setAccentEvery(e.target.checked ? 4 : 0)}
                   className="accent-violet-500"
                 />
-                <span>Accent every 4th beat (keeps rhythm while continuing in background)</span>
+                <span>Accent every 4th beat (runs in background while solving)</span>
               </label>
             </div>
           )}

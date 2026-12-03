@@ -1,16 +1,27 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Activity,
   BarChart3,
+  Box,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Command,
+  Copy,
   Download,
   History,
   Keyboard,
+  PanelLeft,
+  Pause,
+  Play,
   Settings as SettingsIcon,
+  SkipBack,
+  SkipForward,
   Timer as TimerIcon,
+  Trophy,
   WifiOff,
   Wrench,
   X,
-  Copy,
-  Check,
 } from 'lucide-react';
 import type { Penalty, PuzzleType, Session, Settings, Solve, TimerPhase, ToastMessage } from './types';
 import {
@@ -26,7 +37,7 @@ import {
   saveSettings,
   triggerFileDownload,
 } from './lib/storage';
-import { calculateSessionStats, detectNewPBs } from './lib/stats';
+import { calculateSessionStats, detectNewPBs, extractAverageWindow } from './lib/stats';
 import { generateScramble, getPuzzleMeta } from './lib/scrambler';
 import { formatSessionSummaryText } from './lib/format';
 import { applyThemeToDocument } from './lib/themes';
@@ -34,11 +45,16 @@ import { soundEngine } from './lib/audio';
 import type { AlgEntry } from './lib/algorithms';
 import { useWakeLock } from './hooks/useWakeLock';
 import { usePwaInstall } from './hooks/usePwaInstall';
-import { Sidebar } from './components/Sidebar';
+import { Sidebar, type AverageInspectRequest } from './components/Sidebar';
 import { ScrambleBar } from './components/ScrambleBar';
 import { TimerStage } from './components/TimerStage';
 import { ScramblePreview } from './components/ScramblePreview';
 import { SolveDetailModal } from './components/SolveDetailModal';
+import { AverageDetailModal } from './components/AverageDetailModal';
+import { CompetitionBar } from './components/CompetitionBar';
+import { VirtualCubeModal } from './components/VirtualCubeModal';
+import { CommandPalette } from './components/CommandPalette';
+import { ConfettiOverlay } from './components/ConfettiOverlay';
 import { AnalyticsModal } from './components/AnalyticsModal';
 import { SettingsModal } from './components/SettingsModal';
 import { ToolsModal } from './components/ToolsModal';
@@ -52,39 +68,78 @@ export function App() {
   );
   const [settings, setSettings] = useState<Settings>(() => loadSettings());
 
-  // Scramble state with history stack
   const activeSession = useMemo(
     () => sessions.find((s) => s.id === activeSessionId) ?? sessions[0],
     [sessions, activeSessionId]
   );
 
+  // Scramble state with history stack & partial move step inspector
   const [scrambleHistory, setScrambleHistory] = useState<string[]>(() => [
     generateScramble(activeSession.puzzle),
   ]);
   const [scrambleIdx, setScrambleIdx] = useState(0);
   const [scrambleLocked, setScrambleLocked] = useState(false);
+  const [activeStepIndex, setActiveStepIndex] = useState<number | null>(null);
 
-  // UI state
+  // WCA Competition 5-Solve Round state
+  const [compMode, setCompMode] = useState(false);
+  const [compSolveIds, setCompSolveIds] = useState<string[]>([]);
+
+  // Background Metronome state (lifted so header shows live indicator!)
+  const [metroRunning, setMetroRunning] = useState(false);
+  const [metroBpm, setMetroBpm] = useState(120);
+
+  // Lightbox Scramble Playback state
+  const [previewExpanded, setPreviewExpanded] = useState(false);
+  const [previewStep, setPreviewStep] = useState<number | null>(null);
+  const [previewPlaying, setPreviewPlaying] = useState(false);
+  const [previewCopied, setPreviewCopied] = useState(false);
+
+  // UI & Modal state
   const [timerPhase, setTimerPhase] = useState<TimerPhase>('idle');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [selectedSolveId, setSelectedSolveId] = useState<string | null>(null);
+  const [avgInspectReq, setAvgInspectReq] = useState<AverageInspectRequest | null>(null);
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [virtualCubeOpen, setVirtualCubeOpen] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [previewExpanded, setPreviewExpanded] = useState(false);
-  const [previewCopied, setPreviewCopied] = useState(false);
+  const [confettiCount, setConfettiCount] = useState(0);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const { canInstall, isOnline, promptInstall } = usePwaInstall();
   useWakeLock(settings.wakeLock);
 
   const currentScramble = scrambleHistory[scrambleIdx] ?? '';
+  const scrambleTokens = useMemo(
+    () => (currentScramble.includes('\n') ? [] : currentScramble.split(/\s+/).filter(Boolean)),
+    [currentScramble]
+  );
+
+  // Partial scramble string when user clicks a specific move token on ScrambleBar
+  const previewScramble = useMemo(() => {
+    if (activeStepIndex === null || scrambleTokens.length === 0) return currentScramble;
+    return scrambleTokens.slice(0, activeStepIndex + 1).join(' ');
+  }, [activeStepIndex, currentScramble, scrambleTokens]);
+
+  // Lightbox scrubbed scramble
+  const lightboxScramble = useMemo(() => {
+    if (previewStep === null || scrambleTokens.length === 0) return currentScramble;
+    return scrambleTokens.slice(0, previewStep).join(' ');
+  }, [currentScramble, previewStep, scrambleTokens]);
+
   const stats = useMemo(() => calculateSessionStats(activeSession.solves), [activeSession.solves]);
   const lastSolve =
     activeSession.solves.length > 0
       ? activeSession.solves[activeSession.solves.length - 1]
       : null;
+
+  const compSolves = useMemo(() => {
+    const map = new Map(activeSession.solves.map((s) => [s.id, s]));
+    return compSolveIds.map((id) => map.get(id)).filter((s): s is Solve => Boolean(s));
+  }, [activeSession.solves, compSolveIds]);
 
   const selectedSolveInfo = useMemo(() => {
     if (!selectedSolveId) return null;
@@ -93,11 +148,25 @@ export function App() {
     return { solve: activeSession.solves[idx], number: idx + 1 };
   }, [activeSession.solves, selectedSolveId]);
 
+  const averageDetail = useMemo(() => {
+    if (!avgInspectReq) return null;
+    return extractAverageWindow(
+      activeSession.solves,
+      avgInspectReq.size,
+      avgInspectReq.endIndex,
+      avgInspectReq.label,
+      settings.decimals
+    );
+  }, [activeSession.solves, avgInspectReq, settings.decimals]);
+
   const anyModalOpen =
     Boolean(selectedSolveInfo) ||
+    Boolean(averageDetail) ||
     analyticsOpen ||
     settingsOpen ||
     toolsOpen ||
+    virtualCubeOpen ||
+    commandPaletteOpen ||
     shortcutsOpen ||
     previewExpanded;
 
@@ -118,6 +187,42 @@ export function App() {
     applyThemeToDocument(settings.theme);
   }, [settings]);
 
+  // Reset move-step inspector when scramble changes
+  useEffect(() => {
+    setActiveStepIndex(null);
+    setPreviewStep(null);
+    setPreviewPlaying(false);
+  }, [currentScramble]);
+
+  // Animated move-by-move playback inside expanded scramble lightbox
+  useEffect(() => {
+    if (!previewExpanded || !previewPlaying || scrambleTokens.length === 0) return;
+    const id = window.setInterval(() => {
+      setPreviewStep((prev) => {
+        const cur = prev === null ? 0 : prev;
+        if (cur >= scrambleTokens.length) {
+          setPreviewPlaying(false);
+          return scrambleTokens.length;
+        }
+        return cur + 1;
+      });
+    }, 520);
+    return () => window.clearInterval(id);
+  }, [previewExpanded, previewPlaying, scrambleTokens.length]);
+
+  // Close lightbox on Escape
+  useEffect(() => {
+    if (!previewExpanded) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPreviewExpanded(false);
+        setPreviewPlaying(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [previewExpanded]);
+
   // Toast helper
   const pushToast = useCallback((toast: Omit<ToastMessage, 'id'>, durationMs = 3600) => {
     const id = createId('toast');
@@ -127,12 +232,50 @@ export function App() {
     }, durationMs);
   }, []);
 
+  // PWA Service Worker lifecycle notifications
+  useEffect(() => {
+    const onOfflineReady = () => {
+      pushToast({
+        title: 'Ready for offline use',
+        description: 'Kyube Timer is cached locally on this device.',
+        variant: 'success',
+      });
+    };
+    const onUpdateReady = (e: Event) => {
+      const detail = (e as CustomEvent<{ reload: () => void }>).detail;
+      pushToast(
+        {
+          title: 'Update available',
+          description: 'A newer version of Kyube Timer is ready.',
+          actionLabel: 'Reload',
+          onAction: () => detail?.reload?.(),
+        },
+        12000
+      );
+    };
+
+    window.addEventListener('kyube:offline-ready', onOfflineReady);
+    window.addEventListener('kyube:update-ready', onUpdateReady);
+    return () => {
+      window.removeEventListener('kyube:offline-ready', onOfflineReady);
+      window.removeEventListener('kyube:update-ready', onUpdateReady);
+    };
+  }, [pushToast]);
+
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
   const updateSettings = useCallback((patch: Partial<Settings>) => {
     setSettings((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const handleSetMetronome = useCallback((running: boolean, bpm: number) => {
+    setMetroRunning(running);
+    setMetroBpm(bpm);
+    if (!running) {
+      soundEngine.stopMetronome();
+    }
   }, []);
 
   // Scramble controls
@@ -158,10 +301,13 @@ export function App() {
     setScrambleIdx((i) => Math.max(0, i - 1));
   }, []);
 
-  const handleCustomScramble = useCallback((custom: string) => {
-    setScrambleHistory((prev) => [...prev.slice(0, scrambleIdx + 1), custom]);
-    setScrambleIdx((i) => i + 1);
-  }, [scrambleIdx]);
+  const handleCustomScramble = useCallback(
+    (custom: string) => {
+      setScrambleHistory((prev) => [...prev.slice(0, scrambleIdx + 1), custom]);
+      setScrambleIdx((i) => i + 1);
+    },
+    [scrambleIdx]
+  );
 
   // Session controls
   const handleSelectSession = useCallback(
@@ -170,6 +316,8 @@ export function App() {
       if (!target) return;
       setActiveSessionId(id);
       setSelectedSolveId(null);
+      setAvgInspectReq(null);
+      setCompSolveIds([]);
       setScrambleLocked(false);
       const fresh = generateScramble(target.puzzle);
       setScrambleHistory([fresh]);
@@ -183,6 +331,7 @@ export function App() {
       setSessions((prev) =>
         prev.map((s) => (s.id === activeSession.id ? { ...s, puzzle } : s))
       );
+      setCompSolveIds([]);
       setScrambleLocked(false);
       const fresh = generateScramble(puzzle);
       setScrambleHistory([fresh]);
@@ -202,6 +351,7 @@ export function App() {
       };
       setSessions((prev) => [...prev, newSess]);
       setActiveSessionId(newSess.id);
+      setCompSolveIds([]);
       const fresh = generateScramble(newSess.puzzle);
       setScrambleHistory([fresh]);
       setScrambleIdx(0);
@@ -234,23 +384,51 @@ export function App() {
         prev.map((s) => (s.id === id ? { ...s, solves: [] } : s))
       );
       setSelectedSolveId(null);
+      setAvgInspectReq(null);
+      setCompSolveIds([]);
       pushToast({ title: 'Session cleared' });
     },
     [pushToast]
   );
 
+  // Toggle WCA Comp Mode
+  const handleToggleCompMode = useCallback(() => {
+    setCompMode((prev) => {
+      const next = !prev;
+      if (next) {
+        setCompSolveIds([]);
+        if (!settings.inspectionEnabled) {
+          updateSettings({ inspectionEnabled: true });
+        }
+        pushToast({
+          title: 'WCA Competition Round Started',
+          description: '5 official solves with 15s WCA inspection enabled.',
+        });
+      }
+      return next;
+    });
+  }, [pushToast, settings.inspectionEnabled, updateSettings]);
+
   // Solve lifecycle
   const handleCompleteSolve = useCallback(
-    (payload: { time: number; penalty: Penalty; splits?: number[]; inspectionTime?: number }) => {
+    (payload: {
+      time: number;
+      penalty: Penalty;
+      splits?: number[];
+      inspectionTime?: number;
+      scrambleOverride?: string;
+      comment?: string;
+    }) => {
       const newSolve: Solve = {
         id: createId('sol'),
         time: payload.time,
         penalty: payload.penalty,
-        scramble: currentScramble,
+        scramble: payload.scrambleOverride ?? currentScramble,
         puzzle: activeSession.puzzle,
         timestamp: Date.now(),
         splits: payload.splits,
         inspectionTime: payload.inspectionTime,
+        comment: payload.comment,
       };
 
       const prevStats = calculateSessionStats(activeSession.solves);
@@ -261,10 +439,16 @@ export function App() {
         prev.map((s) => (s.id === activeSession.id ? { ...s, solves: nextSolves } : s))
       );
 
+      // Track WCA Comp round slot if active
+      if (compMode && !payload.scrambleOverride) {
+        setCompSolveIds((prev) => (prev.length >= 5 ? [newSolve.id] : [...prev, newSolve.id]));
+      }
+
       // PB celebration!
       const pb = detectNewPBs(prevStats, nextStats, settings.decimals);
       if (pb) {
         if (settings.soundEnabled) soundEngine.playPBChime();
+        if (settings.pbConfetti) setConfettiCount((c) => c + 1);
         pushToast(
           {
             title: `New PB ${pb.types.join(' & ')}!`,
@@ -275,7 +459,7 @@ export function App() {
         );
       }
 
-      if (!scrambleLocked) {
+      if (!scrambleLocked && !payload.scrambleOverride) {
         const nextScr = generateScramble(activeSession.puzzle);
         setScrambleHistory((prev) => [...prev.slice(-24), nextScr]);
         setScrambleIdx((prev) => Math.min(prev + 1, 24));
@@ -286,10 +470,12 @@ export function App() {
       activeSession.name,
       activeSession.puzzle,
       activeSession.solves,
+      compMode,
       currentScramble,
       pushToast,
       scrambleLocked,
       settings.decimals,
+      settings.pbConfetti,
       settings.soundEnabled,
     ]
   );
@@ -449,9 +635,17 @@ export function App() {
     [activeSession.puzzle, handleCustomScramble, handleSelectPuzzle, pushToast]
   );
 
-  // Global App Keyboard Shortcuts (when not solving & not typing)
+  // Global App Keyboard Shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      // Ctrl+K / Cmd+K opens Command Palette anywhere (except while actively solving)
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        if (timerPhase === 'running') return;
+        e.preventDefault();
+        setCommandPaletteOpen((o) => !o);
+        return;
+      }
+
       if (timerPhase === 'running' || timerPhase === 'holding' || timerPhase === 'ready') return;
       const target = e.target as HTMLElement | null;
       if (
@@ -489,6 +683,9 @@ export function App() {
       if (e.key === '?') {
         e.preventDefault();
         setShortcutsOpen(true);
+      } else if (e.key === '[') {
+        e.preventDefault();
+        updateSettings({ sidebarCollapsed: !settings.sidebarCollapsed });
       } else if (e.key.toLowerCase() === 'm') {
         e.preventDefault();
         updateSettings({ inputMode: settings.inputMode === 'manual' ? 'timer' : 'manual' });
@@ -501,6 +698,12 @@ export function App() {
       } else if (e.key.toLowerCase() === 's') {
         e.preventDefault();
         setSettingsOpen(true);
+      } else if (e.key.toLowerCase() === 'c') {
+        e.preventDefault();
+        handleToggleCompMode();
+      } else if (e.key.toLowerCase() === 'v') {
+        e.preventDefault();
+        setVirtualCubeOpen(true);
       }
     };
 
@@ -511,21 +714,27 @@ export function App() {
     handleDeleteLastSolve,
     handleNextScramble,
     handlePrevScramble,
+    handleToggleCompMode,
     handleToggleLastPenalty,
     settings.inputMode,
+    settings.sidebarCollapsed,
     timerPhase,
     updateSettings,
   ]);
 
+  const puzzleMeta = getPuzzleMeta(activeSession.puzzle);
+  const canUse3D = puzzleMeta.previewKind === 'cube';
+
   return (
     <div className="h-full w-full flex overflow-hidden" style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}>
-      {/* Left Sidebar (Desktop persistent + Mobile drawer) */}
+      {/* Left Sidebar (Desktop collapsible + Mobile drawer) */}
       <Sidebar
         sessions={sessions}
         activeSession={activeSession}
         stats={stats}
         settings={settings}
         dimmed={focusDimmed}
+        collapsed={settings.sidebarCollapsed}
         mobileOpen={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}
         onSelectSession={handleSelectSession}
@@ -535,6 +744,10 @@ export function App() {
         onClearSession={handleClearSession}
         onSelectSolve={(solve) => {
           setSelectedSolveId(solve.id);
+          setMobileSidebarOpen(false);
+        }}
+        onInspectAverage={(req) => {
+          setAvgInspectReq(req);
           setMobileSidebarOpen(false);
         }}
         onOpenAnalytics={() => setAnalyticsOpen(true)}
@@ -550,8 +763,24 @@ export function App() {
           }`}
           style={{ borderBottom: '1px solid var(--border)' }}
         >
-          {/* Left: Mobile drawer + Brand */}
-          <div className="flex items-center gap-2.5 min-w-0">
+          {/* Left: Sidebar toggle + Brand + Status Pills */}
+          <div className="flex items-center gap-2 min-w-0">
+            {/* Desktop sidebar collapse toggle */}
+            <button
+              type="button"
+              onClick={() => updateSettings({ sidebarCollapsed: !settings.sidebarCollapsed })}
+              title="Toggle sidebar ([)"
+              className="hidden lg:inline-flex p-2 rounded-xl transition-colors cursor-pointer"
+              style={{
+                backgroundColor: settings.sidebarCollapsed ? 'var(--accent-soft)' : 'var(--surface)',
+                border: '1px solid var(--border)',
+                color: settings.sidebarCollapsed ? 'var(--accent)' : 'var(--text-secondary)',
+              }}
+            >
+              <PanelLeft className="w-4 h-4" />
+            </button>
+
+            {/* Mobile history drawer toggle */}
             <button
               type="button"
               onClick={() => setMobileSidebarOpen(true)}
@@ -568,7 +797,7 @@ export function App() {
 
             <div className="flex items-center gap-2">
               <img src="/icon.svg" alt="" className="w-7 h-7 rounded-lg shadow-xs" />
-              <span className="font-bold tracking-tight text-sm sm:text-base hidden xs:inline">
+              <span className="font-bold tracking-tight text-sm sm:text-base hidden sm:inline">
                 Kyube
                 <span style={{ color: 'var(--accent)' }}>Timer</span>
               </span>
@@ -583,10 +812,57 @@ export function App() {
                 Offline
               </span>
             )}
+
+            {metroRunning && (
+              <button
+                type="button"
+                onClick={() => handleSetMetronome(false, metroBpm)}
+                title="Click to stop metronome"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono-timer font-bold cursor-pointer"
+                style={{ backgroundColor: 'rgba(16,185,129,0.16)', color: 'var(--ready)' }}
+              >
+                <Activity className="w-3 h-3 animate-pulse" />
+                <span>{metroBpm} BPM</span>
+                <X className="w-3 h-3 opacity-75" />
+              </button>
+            )}
           </div>
 
-          {/* Right: Quick Action Controls */}
+          {/* Right: Action Controls */}
           <div className="flex items-center gap-1.5">
+            {/* Command Palette trigger */}
+            <button
+              type="button"
+              onClick={() => setCommandPaletteOpen(true)}
+              title="Command Palette (Ctrl+K)"
+              className="hidden xl:inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs transition-colors cursor-pointer"
+              style={{
+                backgroundColor: 'var(--surface)',
+                border: '1px solid var(--border)',
+                color: 'var(--text-muted)',
+              }}
+            >
+              <Command className="w-3 h-3" />
+              <span>Quick Actions</span>
+              <kbd className="font-mono-timer text-[10px] px-1 rounded bg-white/5">Ctrl+K</kbd>
+            </button>
+
+            {/* WCA Comp Round Toggle */}
+            <button
+              type="button"
+              onClick={handleToggleCompMode}
+              title="WCA 5-Solve Competition Round (C)"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+              style={{
+                backgroundColor: compMode ? 'rgba(16,185,129,0.18)' : 'var(--surface)',
+                color: compMode ? 'var(--ready)' : 'var(--text-secondary)',
+                border: compMode ? '1px solid rgba(16,185,129,0.4)' : '1px solid var(--border)',
+              }}
+            >
+              <Trophy className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Comp</span>
+            </button>
+
             {/* WCA Inspection Quick Toggle */}
             <button
               type="button"
@@ -604,7 +880,23 @@ export function App() {
               }}
             >
               <TimerIcon className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">WCA 15s</span>
+              <span className="hidden sm:inline">15s</span>
+            </button>
+
+            {/* 3D Virtual Cube */}
+            <button
+              type="button"
+              onClick={() => setVirtualCubeOpen(true)}
+              title="3D Virtual Speedcube Simulator (V)"
+              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+              style={{
+                backgroundColor: 'var(--surface)',
+                border: '1px solid var(--border)',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              <Box className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">Virtual</span>
             </button>
 
             <button
@@ -625,7 +917,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setToolsOpen(true)}
-              title="Algorithms, Metronome & Goal (T)"
+              title="Algorithms, Drill Trainer & Metronome (T)"
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
               style={{
                 backgroundColor: 'var(--surface)',
@@ -683,13 +975,34 @@ export function App() {
           </div>
         </header>
 
-        {/* Scramble Bar */}
+        {/* WCA 5-Solve Competition Round Bar */}
+        <CompetitionBar
+          active={compMode}
+          solves={compSolves}
+          puzzle={activeSession.puzzle}
+          sessionName={activeSession.name}
+          settings={settings}
+          dimmed={focusDimmed}
+          onResetRound={() => {
+            setCompSolveIds([]);
+            handleNextScramble();
+          }}
+          onExitComp={() => {
+            setCompMode(false);
+            setCompSolveIds([]);
+          }}
+        />
+
+        {/* Scramble Bar with clickable move step & Optimal Cross Hint */}
         <ScrambleBar
           puzzle={activeSession.puzzle}
           scramble={currentScramble}
           canGoPrev={scrambleIdx > 0}
           locked={scrambleLocked}
           dimmed={focusDimmed}
+          showCrossHintButton={settings.showCrossHint}
+          activeStepIndex={activeStepIndex}
+          onSelectStepIndex={setActiveStepIndex}
           onSelectPuzzle={handleSelectPuzzle}
           onPrevScramble={handlePrevScramble}
           onNextScramble={handleNextScramble}
@@ -705,6 +1018,7 @@ export function App() {
         <TimerStage
           puzzle={activeSession.puzzle}
           scramble={currentScramble}
+          previewScramble={previewScramble}
           settings={settings}
           stats={stats}
           lastSolve={lastSolve}
@@ -714,57 +1028,222 @@ export function App() {
           onToggleLastPenalty={handleToggleLastPenalty}
           onDeleteLastSolve={handleDeleteLastSolve}
           onOpenSolveDetail={(sol) => setSelectedSolveId(sol.id)}
-          onExpandPreview={() => setPreviewExpanded(true)}
-          onToggleInputMode={() =>
-            updateSettings({ inputMode: settings.inputMode === 'manual' ? 'timer' : 'manual' })
+          onInspectAverage={(kind) => {
+            const size = kind === 'ao5' ? 5 : 12;
+            const endIndex = activeSession.solves.length - 1;
+            if (endIndex >= size - 1) {
+              setAvgInspectReq({
+                size,
+                endIndex,
+                label: `Current ${kind === 'ao5' ? 'Ao5' : 'Ao12'}`,
+              });
+            }
+          }}
+          onExpandPreview={() => {
+            setPreviewStep(scrambleTokens.length);
+            setPreviewPlaying(false);
+            setPreviewExpanded(true);
+          }}
+          onTogglePreviewMode={() =>
+            updateSettings({ previewMode: settings.previewMode === '3d' ? '2d' : '3d' })
           }
+          onToggleInputMode={() => {
+            const next =
+              settings.inputMode === 'timer'
+                ? 'manual'
+                : settings.inputMode === 'manual'
+                  ? 'stackmat'
+                  : 'timer';
+            updateSettings({ inputMode: next });
+          }}
         />
       </div>
 
-      {/* Expanded 2D Scramble Preview Lightbox */}
+      {/* Expanded Interactive 3D / 2D Scramble Preview Lightbox + Move Scrubber */}
       {previewExpanded && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-black/70 backdrop-blur-xs"
-            onClick={() => setPreviewExpanded(false)}
+            className="fixed inset-0 bg-black/75 backdrop-blur-xs"
+            onClick={() => {
+              setPreviewExpanded(false);
+              setPreviewPlaying(false);
+            }}
           />
           <div
-            className="animate-pop-in relative z-10 w-full max-w-lg rounded-2xl p-5 shadow-2xl space-y-4"
+            className="animate-pop-in relative z-10 w-full max-w-xl rounded-2xl p-5 shadow-2xl space-y-4"
             style={{
               backgroundColor: 'var(--surface-elevated)',
               border: '1px solid var(--border-strong)',
             }}
           >
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-bold" style={{ color: 'var(--text)' }}>
-                  {getPuzzleMeta(activeSession.puzzle).name} — Scramble State
+                  {puzzleMeta.name} — Interactive Scramble Inspector
                 </h3>
                 <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                  Standard WCA orientation: White Top (U), Green Front (F)
+                  {settings.previewMode === '3d' && canUse3D
+                    ? 'Drag cube to rotate in 3D • Double-click to reset angle'
+                    : 'Standard WCA orientation: White Top (U), Green Front (F)'}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setPreviewExpanded(false)}
-                className="p-2 rounded-xl cursor-pointer"
-                style={{ backgroundColor: 'var(--surface)', color: 'var(--text-secondary)' }}
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-1.5">
+                {canUse3D && (
+                  <div
+                    className="inline-flex rounded-xl p-0.5 text-[11px] font-bold"
+                    style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}
+                  >
+                    {(['3d', '2d'] as const).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => updateSettings({ previewMode: m })}
+                        className="px-2.5 py-1 rounded-lg uppercase cursor-pointer"
+                        style={{
+                          backgroundColor: settings.previewMode === m ? 'var(--accent-soft)' : 'transparent',
+                          color: settings.previewMode === m ? 'var(--accent)' : 'var(--text-secondary)',
+                        }}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreviewExpanded(false);
+                    setPreviewPlaying(false);
+                  }}
+                  className="p-2 rounded-xl cursor-pointer"
+                  style={{ backgroundColor: 'var(--surface)', color: 'var(--text-secondary)' }}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             <div
-              className="h-64 rounded-2xl p-4 flex items-center justify-center"
+              className="h-72 rounded-2xl p-4 flex items-center justify-center"
               style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}
             >
-              <ScramblePreview puzzle={activeSession.puzzle} scramble={currentScramble} />
+              <ScramblePreview
+                puzzle={activeSession.puzzle}
+                scramble={lightboxScramble}
+                mode={settings.previewMode}
+                interactive3D
+              />
             </div>
 
-            <div className="flex items-start justify-between gap-3">
-              <p className="font-mono-timer text-xs leading-relaxed select-text" style={{ color: 'var(--text-secondary)' }}>
-                {currentScramble}
-              </p>
+            {/* Interactive Move-by-Move Scrubber */}
+            {scrambleTokens.length > 0 && (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPreviewPlaying(false);
+                        setPreviewStep(0);
+                      }}
+                      title="Reset to solved"
+                      className="p-1.5 rounded-lg cursor-pointer"
+                      style={{ backgroundColor: 'var(--surface)', color: 'var(--text-secondary)' }}
+                    >
+                      <SkipBack className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPreviewPlaying(false);
+                        setPreviewStep((s) => Math.max(0, (s ?? scrambleTokens.length) - 1));
+                      }}
+                      title="Previous move"
+                      className="p-1.5 rounded-lg cursor-pointer"
+                      style={{ backgroundColor: 'var(--surface)', color: 'var(--text-secondary)' }}
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if ((previewStep ?? scrambleTokens.length) >= scrambleTokens.length) {
+                          setPreviewStep(0);
+                        }
+                        setPreviewPlaying((p) => !p);
+                      }}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
+                      style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
+                    >
+                      {previewPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                      <span>{previewPlaying ? 'Pause' : 'Step Play'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPreviewPlaying(false);
+                        setPreviewStep((s) =>
+                          Math.min(scrambleTokens.length, (s ?? scrambleTokens.length) + 1)
+                        );
+                      }}
+                      title="Next move"
+                      className="p-1.5 rounded-lg cursor-pointer"
+                      style={{ backgroundColor: 'var(--surface)', color: 'var(--text-secondary)' }}
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPreviewPlaying(false);
+                        setPreviewStep(scrambleTokens.length);
+                      }}
+                      title="Jump to final scrambled state"
+                      className="p-1.5 rounded-lg cursor-pointer"
+                      style={{ backgroundColor: 'var(--surface)', color: 'var(--text-secondary)' }}
+                    >
+                      <SkipForward className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <span className="font-mono-timer text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
+                    Move {previewStep ?? scrambleTokens.length} / {scrambleTokens.length}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap gap-1 font-mono-timer text-xs">
+                  {scrambleTokens.map((tok, idx) => {
+                    const currentCount = previewStep ?? scrambleTokens.length;
+                    const active = idx === currentCount - 1;
+                    const applied = idx < currentCount;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => {
+                          setPreviewPlaying(false);
+                          setPreviewStep(idx + 1);
+                        }}
+                        className="px-1.5 py-0.5 rounded-md cursor-pointer transition-colors"
+                        style={{
+                          backgroundColor: active ? 'var(--accent-soft)' : 'transparent',
+                          color: active
+                            ? 'var(--accent)'
+                            : applied
+                              ? 'var(--text)'
+                              : 'var(--text-muted)',
+                          opacity: applied ? 1 : 0.4,
+                        }}
+                      >
+                        {tok}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end pt-1">
               <button
                 type="button"
                 onClick={() => {
@@ -773,10 +1252,10 @@ export function App() {
                   setTimeout(() => setPreviewCopied(false), 1400);
                 }}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 cursor-pointer"
-                style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
+                style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)' }}
               >
-                {previewCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{previewCopied ? 'Copied' : 'Copy'}</span>
+                {previewCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{previewCopied ? 'Copied' : 'Copy Scramble'}</span>
               </button>
             </div>
           </div>
@@ -798,6 +1277,14 @@ export function App() {
         }}
       />
 
+      <AverageDetailModal
+        detail={averageDetail}
+        session={activeSession}
+        settings={settings}
+        onClose={() => setAvgInspectReq(null)}
+        onSelectSolve={(sol) => setSelectedSolveId(sol.id)}
+      />
+
       <AnalyticsModal
         open={analyticsOpen}
         session={activeSession}
@@ -811,9 +1298,46 @@ export function App() {
         open={toolsOpen}
         settings={settings}
         stats={stats}
+        metroRunning={metroRunning}
+        metroBpm={metroBpm}
+        onSetMetronome={handleSetMetronome}
         onClose={() => setToolsOpen(false)}
         onUpdateSettings={updateSettings}
         onPracticeAlgorithm={handlePracticeAlgorithm}
+      />
+
+      <VirtualCubeModal
+        open={virtualCubeOpen}
+        settings={settings}
+        onClose={() => setVirtualCubeOpen(false)}
+        onSaveSolve={(timeMs, scr, moves) => {
+          handleCompleteSolve({
+            time: timeMs,
+            penalty: 'OK',
+            scrambleOverride: scr,
+            comment: `Virtual 3D (${moves} HTM)`,
+          });
+          pushToast({ title: 'Virtual 3D solve saved to session!' });
+        }}
+      />
+
+      <CommandPalette
+        open={commandPaletteOpen}
+        sessions={sessions}
+        settings={settings}
+        compMode={compMode}
+        onClose={() => setCommandPaletteOpen(false)}
+        onSelectPuzzle={handleSelectPuzzle}
+        onSelectSession={handleSelectSession}
+        onSelectTheme={(theme) => updateSettings({ theme })}
+        onUpdateSettings={updateSettings}
+        onOpenAnalytics={() => setAnalyticsOpen(true)}
+        onOpenTools={() => setToolsOpen(true)}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenVirtualCube={() => setVirtualCubeOpen(true)}
+        onToggleCompMode={handleToggleCompMode}
+        onNextScramble={handleNextScramble}
+        onExportJSON={handleExportJSON}
       />
 
       <SettingsModal
@@ -827,6 +1351,8 @@ export function App() {
       />
 
       <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+
+      <ConfettiOverlay trigger={confettiCount} />
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </div>

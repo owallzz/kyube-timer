@@ -1,23 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Flag,
+  Hand,
+  Keyboard,
   Maximize2,
   MessageSquarePlus,
   RotateCcw,
-  Trash2,
-  Timer as TimerIcon,
-  Keyboard,
-  Target,
   Sparkles,
+  Target,
+  Timer as TimerIcon,
+  Trash2,
 } from 'lucide-react';
 import type { Penalty, PuzzleType, SessionStats, Settings, Solve, TimerPhase } from '../types';
 import { formatDelta, formatSolveTime, formatTime, getEffectiveTime, parseManualTime } from '../lib/format';
+import { getPuzzleMeta } from '../lib/scrambler';
 import { soundEngine } from '../lib/audio';
+import { stackmatDecoder, type StackmatPacket } from '../lib/stackmat';
 import { ScramblePreview } from './ScramblePreview';
 
 interface TimerStageProps {
   puzzle: PuzzleType;
   scramble: string;
+  previewScramble: string;
   settings: Settings;
   stats: SessionStats;
   lastSolve: Solve | null;
@@ -32,13 +36,15 @@ interface TimerStageProps {
   onToggleLastPenalty: (penalty: '+2' | 'DNF') => void;
   onDeleteLastSolve: () => void;
   onOpenSolveDetail: (solve: Solve) => void;
+  onInspectAverage: (kind: 'ao5' | 'ao12') => void;
   onExpandPreview: () => void;
+  onTogglePreviewMode: () => void;
   onToggleInputMode: () => void;
 }
 
 export function TimerStage({
   puzzle,
-  scramble,
+  previewScramble,
   settings,
   stats,
   lastSolve,
@@ -48,7 +54,9 @@ export function TimerStage({
   onToggleLastPenalty,
   onDeleteLastSolve,
   onOpenSolveDetail,
+  onInspectAverage,
   onExpandPreview,
+  onTogglePreviewMode,
   onToggleInputMode,
 }: TimerStageProps) {
   const [phase, setPhase] = useState<TimerPhase>('idle');
@@ -56,6 +64,14 @@ export function TimerStage({
   const [inspectionLabel, setInspectionLabel] = useState<string>('15');
   const [inspectionPenalty, setInspectionPenalty] = useState<Penalty>('OK');
   const [manualInput, setManualInput] = useState('');
+  const [leftPadDown, setLeftPadDown] = useState(false);
+  const [rightPadDown, setRightPadDown] = useState(false);
+  const [stackmatState, setStackmatState] = useState<{
+    connected: boolean;
+    error: string | null;
+    packet: StackmatPacket | null;
+  }>({ connected: false, error: null, packet: null });
+  const stackmatWasRunningRef = useRef(false);
 
   // High-precision mutable refs (zero React re-renders during active solve!)
   const phaseRef = useRef<TimerPhase>('idle');
@@ -65,6 +81,8 @@ export function TimerStage({
   const holdTimeoutRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
   const activePointerIdRef = useRef<number | null>(null);
+  const leftPadPtrRef = useRef<number | null>(null);
+  const rightPadPtrRef = useRef<number | null>(null);
   const spaceDownRef = useRef<boolean>(false);
   const inspectionStartRef = useRef<number>(0);
   const inspectionPenaltyRef = useRef<Penalty>('OK');
@@ -112,7 +130,13 @@ export function TimerStage({
     setPhaseSync('idle');
   }, [clearTimers, setPhaseSync]);
 
-  // Running rAF loop (direct DOM mutation for silky 120fps)
+  // Cancel inspection cleanly if user disables it mid-countdown
+  useEffect(() => {
+    if (!settings.inspectionEnabled && phaseRef.current === 'inspecting') {
+      stopInspection();
+    }
+  }, [settings.inspectionEnabled, stopInspection]);
+
   const startRunLoop = useCallback(() => {
     const tick = () => {
       if (phaseRef.current !== 'running') return;
@@ -132,7 +156,6 @@ export function TimerStage({
     rafRef.current = window.requestAnimationFrame(tick);
   }, []);
 
-  // Inspection rAF loop
   const startInspectionLoop = useCallback(() => {
     inspectionStartRef.current = performance.now();
     inspectionPenaltyRef.current = 'OK';
@@ -206,7 +229,6 @@ export function TimerStage({
       soundEngine.playStart();
     }
 
-    // Store inspection data on ref for completion
     inspectionStartRef.current = usedInspection ?? 0;
     inspectionPenaltyRef.current = inspPen;
 
@@ -218,9 +240,7 @@ export function TimerStage({
     const elapsed = Math.max(10, Math.round(now - startTimeRef.current));
     const s = settingsRef.current;
 
-    // Multi-phase splits check
     if (s.phaseCount > 1 && splitsRef.current.length < s.phaseCount - 1) {
-      // Prevent accidental double-bounce within 150ms
       if (now - lastSplitTapRef.current < 150) return;
       lastSplitTapRef.current = now;
       splitsRef.current = [...splitsRef.current, elapsed];
@@ -282,32 +302,26 @@ export function TimerStage({
 
   const handlePressDown = useCallback(() => {
     const s = settingsRef.current;
-    if (s.inputMode === 'manual' || modalOpenRef.current) return;
+    if (s.inputMode !== 'timer' || modalOpenRef.current) return;
 
     const current = phaseRef.current;
 
-    // 1. If running, ANY press stops (or marks split) immediately!
     if (current === 'running') {
       stopSolveOrRecordSplit();
       return;
     }
 
-    // 2. Enforce stop cooldown so releasing/tapping doesn't bounce
     if (performance.now() - stopTimestampRef.current < s.stopCooldown) {
       return;
     }
 
-    // 3. If inspecting, hold prepares timer to start
     if (current === 'inspecting') {
       beginHold();
       return;
     }
 
-    // 4. If idle or stopped:
     if (current === 'idle' || current === 'stopped') {
       if (s.inspectionEnabled) {
-        // Quick tap starts inspection on release (we mark holding briefly or start immediately on up)
-        // Standard WCA behavior: pressing & releasing Space starts inspection; we'll start inspection immediately on press-up!
         setPhaseSync('holding');
       } else {
         beginHold();
@@ -317,7 +331,7 @@ export function TimerStage({
 
   const handlePressUp = useCallback(() => {
     const s = settingsRef.current;
-    if (s.inputMode === 'manual') return;
+    if (s.inputMode !== 'timer') return;
 
     const current = phaseRef.current;
 
@@ -337,10 +351,8 @@ export function TimerStage({
         holdTimeoutRef.current = null;
       }
       if (s.inspectionEnabled && inspectionStartRef.current === 0) {
-        // User tapped to begin 15s WCA inspection
         startInspectionLoop();
       } else if (inspectionStartRef.current > 0) {
-        // Released early during inspection — return to inspecting!
         setPhaseSync('inspecting');
       } else {
         setPhaseSync('idle');
@@ -348,7 +360,7 @@ export function TimerStage({
     }
   }, [setPhaseSync, startInspectionLoop, startSolve]);
 
-  // Global Keyboard handler for Spacebar / Stop / Escape
+  // Global Keyboard handler
   useEffect(() => {
     const isTypingInInput = (target: EventTarget | null) => {
       if (!(target instanceof HTMLElement)) return false;
@@ -383,7 +395,6 @@ export function TimerStage({
         }
       }
 
-      // When running, almost any non-modifier key stops the timer (WCA/csTimer standard!)
       if (phaseRef.current === 'running') {
         if (['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key)) return;
         e.preventDefault();
@@ -421,12 +432,105 @@ export function TimerStage({
     };
   }, [clearTimers, handlePressDown, handlePressUp, setPhaseSync, stopInspection, stopSolveOrRecordSplit]);
 
-  // Cleanup on unmount
   useEffect(() => {
     return () => clearTimers();
   }, [clearTimers]);
 
-  // Sync displayed time when idle and lastSolve changes (e.g., penalty toggled or solve deleted)
+  // Physical Stackmat G4/G5 Audio Decoder lifecycle
+  useEffect(() => {
+    if (settings.inputMode !== 'stackmat') {
+      stackmatDecoder.stop();
+      setStackmatState({ connected: false, error: null, packet: null });
+      stackmatWasRunningRef.current = false;
+      return;
+    }
+
+    let cancelled = false;
+    stackmatDecoder
+      .start((packet) => {
+        if (cancelled) return;
+        setStackmatState({ connected: true, error: null, packet });
+
+        if (packet.running) {
+          stackmatWasRunningRef.current = true;
+          if (phaseRef.current !== 'running') setPhaseSync('running');
+          if (displayRef.current) {
+            displayRef.current.textContent = formatTime(packet.timeMs, settingsRef.current.decimals);
+          }
+        } else if (packet.ready) {
+          if (phaseRef.current !== 'ready') setPhaseSync('ready');
+        } else if (packet.leftHand || packet.rightHand) {
+          if (phaseRef.current !== 'holding') setPhaseSync('holding');
+        } else {
+          if (stackmatWasRunningRef.current && packet.timeMs > 0) {
+            stackmatWasRunningRef.current = false;
+            setPhaseSync('idle');
+            if (settingsRef.current.soundEnabled) soundEngine.playStop();
+            onCompleteRef.current({ time: packet.timeMs, penalty: 'OK' });
+          } else if (phaseRef.current !== 'idle') {
+            setPhaseSync('idle');
+          }
+        }
+      })
+      .then(() => {
+        if (!cancelled) {
+          setStackmatState((s) => ({ ...s, connected: true, error: null }));
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setStackmatState({
+            connected: false,
+            error: err instanceof Error ? err.message : 'Unable to access microphone for Stackmat input.',
+            packet: null,
+          });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      stackmatDecoder.stop();
+    };
+  }, [setPhaseSync, settings.inputMode]);
+
+  // Two-Hand Stackmat Pad handlers
+  const handleTwoHandDown = (side: 'left' | 'right', e: React.PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    if (side === 'left') {
+      leftPadPtrRef.current = e.pointerId;
+      setLeftPadDown(true);
+    } else {
+      rightPadPtrRef.current = e.pointerId;
+      setRightPadDown(true);
+    }
+
+    if (phaseRef.current === 'running') {
+      stopSolveOrRecordSplit();
+      return;
+    }
+
+    // Both hands down arms the timer!
+    if (leftPadPtrRef.current !== null && rightPadPtrRef.current !== null) {
+      handlePressDown();
+    }
+  };
+
+  const handleTwoHandUp = (side: 'left' | 'right', e: React.PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    if (side === 'left' && leftPadPtrRef.current === e.pointerId) {
+      leftPadPtrRef.current = null;
+      setLeftPadDown(false);
+    } else if (side === 'right' && rightPadPtrRef.current === e.pointerId) {
+      rightPadPtrRef.current = null;
+      setRightPadDown(false);
+    }
+
+    if (phaseRef.current === 'ready' || phaseRef.current === 'holding' || phaseRef.current === 'stopped') {
+      handlePressUp();
+    }
+  };
+
   const staticDisplayText = (() => {
     if (phase === 'inspecting') return inspectionLabel;
     if (phase === 'holding' && settings.inspectionEnabled && inspectionStartRef.current > 0) {
@@ -444,13 +548,11 @@ export function TimerStage({
     return formatTime(0, settings.decimals);
   })();
 
-  // Determine timer color state
   const timerColor = (() => {
     if (phase === 'ready') return 'var(--ready)';
     if (phase === 'holding') return 'var(--holding)';
     if (phase === 'inspecting') {
       if (inspectionPenalty === 'DNF') return 'var(--danger)';
-      if (inspectionPenalty === '+2') return 'var(--warn)';
       return 'var(--warn)';
     }
     if (phase === 'idle' && lastSolve?.penalty === 'DNF') return 'var(--danger)';
@@ -460,7 +562,6 @@ export function TimerStage({
   const isRunningOrFocus =
     settings.focusMode && (phase === 'running' || phase === 'ready');
 
-  // Target pace delta for last solve
   const targetDelta =
     lastSolve &&
     lastSolve.penalty !== 'DNF' &&
@@ -475,7 +576,6 @@ export function TimerStage({
     getEffectiveTime(lastSolve) === stats.single.best &&
     stats.count > 1;
 
-  // Manual entry preview
   const parsedManual = parseManualTime(manualInput);
 
   const handleManualSubmit = (e: React.FormEvent) => {
@@ -485,7 +585,6 @@ export function TimerStage({
     setManualInput('');
   };
 
-  // Timer font size classes
   const scaleClass =
     settings.timerScale === 'large'
       ? 'text-[4.75rem] sm:text-[7.5rem] md:text-[9.5rem]'
@@ -493,10 +592,9 @@ export function TimerStage({
         ? 'text-[3.5rem] sm:text-[5rem] md:text-[6.25rem]'
         : 'text-[4.25rem] sm:text-[6.5rem] md:text-[8.25rem]';
 
-  // Pointer handlers for touch / click-hold on canvas
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (settings.touchpadMode === 'two-hand' && phaseRef.current !== 'running') return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
-    // Ignore taps on interactive buttons/links/inputs inside the stage
     const target = e.target as HTMLElement;
     if (target.closest('button, input, textarea, a, [data-interactive="true"]')) return;
     if (activePointerIdRef.current !== null) return;
@@ -523,6 +621,9 @@ export function TimerStage({
     }
   };
 
+  const puzzleMeta = getPuzzleMeta(puzzle);
+  const canToggle3D = puzzleMeta.previewKind === 'cube';
+
   return (
     <div
       onPointerDown={onPointerDown}
@@ -536,9 +637,9 @@ export function TimerStage({
         style={{
           background:
             phase === 'ready'
-              ? 'radial-gradient(circle at 50% 45%, rgba(16,185,129,0.14), transparent 58%)'
+              ? 'radial-gradient(circle at 50% 45%, rgba(16,185,129,0.16), transparent 58%)'
               : phase === 'holding'
-                ? 'radial-gradient(circle at 50% 45%, rgba(245,158,11,0.12), transparent 55%)'
+                ? 'radial-gradient(circle at 50% 45%, rgba(245,158,11,0.13), transparent 55%)'
                 : phase === 'inspecting'
                   ? 'radial-gradient(circle at 50% 45%, rgba(251,191,36,0.10), transparent 55%)'
                   : 'radial-gradient(circle at 50% 45%, var(--timer-glow), transparent 58%)',
@@ -550,7 +651,8 @@ export function TimerStage({
         {/* Status pill above timer */}
         <div className="h-8 flex items-center justify-center mb-1">
           {phase === 'inspecting' && (
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider"
+            <div
+              className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider"
               style={{ backgroundColor: 'rgba(245,158,11,0.15)', color: 'var(--warn)' }}
             >
               <span>WCA Inspection</span>
@@ -660,12 +762,39 @@ export function TimerStage({
             </div>
           </form>
         ) : (
-          <div
-            ref={displayRef}
-            className={`font-mono-timer font-bold leading-none tracking-tight select-none transition-colors duration-100 ${scaleClass}`}
-            style={{ color: timerColor }}
-          >
-            {phase === 'running' ? formatTime(0, settings.decimals) : staticDisplayText}
+          <div className="flex flex-col items-center">
+            <div
+              ref={displayRef}
+              className={`font-mono-timer font-bold leading-none tracking-tight select-none transition-colors duration-100 ${scaleClass}`}
+              style={{ color: timerColor }}
+            >
+              {phase === 'running' ? formatTime(0, settings.decimals) : staticDisplayText}
+            </div>
+
+            {/* Tactile Hold Progress Bar (visible while holding or ready) */}
+            <div className="h-1.5 w-48 sm:w-64 mt-3 rounded-full overflow-hidden transition-opacity duration-150"
+              style={{
+                backgroundColor: 'var(--surface)',
+                opacity:
+                  (phase === 'holding' || phase === 'ready') &&
+                  !(settings.inspectionEnabled && inspectionStartRef.current === 0)
+                    ? 1
+                    : 0,
+              }}
+            >
+              <div
+                key={phase === 'holding' ? 'arming' : phase}
+                className="h-full rounded-full"
+                style={{
+                  width: phase === 'ready' ? '100%' : phase === 'holding' ? '100%' : '0%',
+                  backgroundColor: phase === 'ready' ? 'var(--ready)' : 'var(--holding)',
+                  animation:
+                    phase === 'holding' && settings.holdDelay > 0
+                      ? `hold-fill ${settings.holdDelay}ms linear forwards`
+                      : undefined,
+                }}
+              />
+            </div>
           </div>
         )}
 
@@ -694,7 +823,7 @@ export function TimerStage({
 
         {/* Quick Post-Solve Action Bar & Helper Hint */}
         <div
-          className={`chrome-transition mt-5 min-h-[40px] flex flex-col items-center gap-2.5 ${
+          className={`chrome-transition mt-3 min-h-[40px] flex flex-col items-center gap-2.5 ${
             isRunningOrFocus || phase === 'running'
               ? 'opacity-0 pointer-events-none translate-y-2'
               : 'opacity-100 translate-y-0'
@@ -758,13 +887,20 @@ export function TimerStage({
             <p className="text-xs sm:text-sm text-center" style={{ color: 'var(--text-muted)' }}>
               {settings.inputMode === 'manual'
                 ? 'Manual entry mode active — type your time and press Enter'
-                : settings.inspectionEnabled
-                  ? 'Tap Spacebar or screen to start 15s WCA inspection'
-                  : 'Hold Spacebar or touch screen until green, release to start'}
+                : settings.inputMode === 'stackmat'
+                  ? stackmatState.error
+                    ? `Stackmat Error: ${stackmatState.error}`
+                    : stackmatState.packet
+                      ? `Stackmat G4/G5 Signal Locked • ${stackmatState.packet.ready ? 'Ready' : stackmatState.packet.running ? 'Running' : 'Idle'}`
+                      : 'Listening on Microphone / Line-In for Stackmat G3/G4/G5 audio signal…'
+                  : settings.touchpadMode === 'two-hand'
+                    ? 'Place both hands on the Stackmat pads below (or hold Spacebar)'
+                    : settings.inspectionEnabled
+                      ? 'Tap Spacebar or screen to start 15s WCA inspection'
+                      : 'Hold Spacebar or touch screen until green, release to start'}
             </p>
           )}
 
-          {/* Last solve split breakdown preview */}
           {lastSolve?.splits && lastSolve.splits.length > 1 && (
             <div className="flex flex-wrap items-center justify-center gap-1.5">
               {lastSolve.splits.map((cum, i) => {
@@ -786,9 +922,58 @@ export function TimerStage({
             </div>
           )}
         </div>
+
+        {/* Two-Hand Stackmat Touchpads (when enabled) */}
+        {settings.touchpadMode === 'two-hand' && settings.inputMode === 'timer' && (
+          <div
+            data-interactive="true"
+            className="mt-6 w-full max-w-2xl grid grid-cols-2 gap-4 sm:gap-8"
+          >
+            {(['left', 'right'] as const).map((side) => {
+              const down = side === 'left' ? leftPadDown : rightPadDown;
+              return (
+                <div
+                  key={side}
+                  onPointerDown={(e) => handleTwoHandDown(side, e)}
+                  onPointerUp={(e) => handleTwoHandUp(side, e)}
+                  onPointerCancel={(e) => handleTwoHandUp(side, e)}
+                  className="h-24 sm:h-28 rounded-3xl flex flex-col items-center justify-center gap-1.5 transition-all select-none touch-none cursor-pointer"
+                  style={{
+                    backgroundColor: down
+                      ? phase === 'ready'
+                        ? 'rgba(16,185,129,0.22)'
+                        : 'rgba(245,158,11,0.18)'
+                      : 'var(--surface)',
+                    border: down
+                      ? `2px solid ${phase === 'ready' ? 'var(--ready)' : 'var(--holding)'}`
+                      : '2px dashed var(--border-strong)',
+                    transform: down ? 'scale(0.97)' : 'scale(1)',
+                  }}
+                >
+                  <Hand
+                    className={`w-6 h-6 ${side === 'left' ? '-scale-x-100' : ''}`}
+                    style={{
+                      color: down
+                        ? phase === 'ready'
+                          ? 'var(--ready)'
+                          : 'var(--holding)'
+                        : 'var(--text-muted)',
+                    }}
+                  />
+                  <span
+                    className="text-[10px] font-bold uppercase tracking-widest"
+                    style={{ color: down ? 'var(--text)' : 'var(--text-muted)' }}
+                  >
+                    {side} pad
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      {/* Bottom Dock: Quick Stats + 2D Scramble Preview + Mode Switch */}
+      {/* Bottom Dock: Quick Stats + Interactive 3D/2D Scramble Preview + Mode Switch */}
       <div
         className={`chrome-transition relative z-10 w-full max-w-4xl flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 ${
           isRunningOrFocus || phase === 'running'
@@ -804,18 +989,23 @@ export function TimerStage({
             style={{
               backgroundColor: 'var(--surface)',
               border: '1px solid var(--border)',
+              boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.04)',
             }}
           >
             <QuickStatPill
               label="Ao5"
               value={formatTime(stats.ao5.current, settings.decimals)}
               sub={stats.ao5.best !== null ? `PB ${formatTime(stats.ao5.best, settings.decimals)}` : undefined}
+              clickable={stats.ao5.current !== null}
+              onClick={() => onInspectAverage('ao5')}
             />
             <div className="w-px h-7" style={{ backgroundColor: 'var(--border)' }} />
             <QuickStatPill
               label="Ao12"
               value={formatTime(stats.ao12.current, settings.decimals)}
               sub={stats.ao12.best !== null ? `PB ${formatTime(stats.ao12.best, settings.decimals)}` : undefined}
+              clickable={stats.ao12.current !== null}
+              onClick={() => onInspectAverage('ao12')}
             />
             <div className="w-px h-7 hidden md:block" style={{ backgroundColor: 'var(--border)' }} />
             <div className="hidden md:block">
@@ -842,51 +1032,81 @@ export function TimerStage({
           <div />
         )}
 
-        {/* Right corner: Quick mode toggle + Interactive 2D Scramble Preview */}
+        {/* Right corner: Quick mode toggle + Interactive 3D/2D Scramble Preview */}
         <div data-interactive="true" className="flex items-end gap-2.5">
           <button
             type="button"
             onClick={onToggleInputMode}
-            title="Switch between Timer & Manual Typing (M)"
+            title="Cycle Timer / Manual / Stackmat Input (M)"
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer"
             style={{
               backgroundColor: 'var(--surface)',
               border: '1px solid var(--border)',
-              color: 'var(--text-secondary)',
+              color: settings.inputMode !== 'timer' ? 'var(--accent)' : 'var(--text-secondary)',
             }}
           >
             {settings.inputMode === 'manual' ? (
               <>
-                <TimerIcon className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-                <span>Timer</span>
+                <Keyboard className="w-3.5 h-3.5" />
+                <span>Manual</span>
+              </>
+            ) : settings.inputMode === 'stackmat' ? (
+              <>
+                <Hand className="w-3.5 h-3.5" />
+                <span>Stackmat</span>
               </>
             ) : (
               <>
-                <Keyboard className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Manual</span>
+                <TimerIcon className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Timer</span>
               </>
             )}
           </button>
 
           {settings.showScramblePreview && (
-            <button
-              type="button"
-              onClick={onExpandPreview}
-              title="Click to inspect 2D scramble net"
-              className="group relative rounded-2xl p-2 transition-all hover:scale-[1.03] cursor-pointer"
+            <div
+              className="group relative rounded-2xl p-2 transition-all"
               style={{
                 backgroundColor: 'var(--surface)',
                 border: '1px solid var(--border)',
+                boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.04)',
               }}
             >
-              <ScramblePreview puzzle={puzzle} scramble={scramble} compact />
-              <span
-                className="absolute top-1.5 right-1.5 p-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity"
-                style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
-              >
-                <Maximize2 className="w-3 h-3" />
-              </span>
-            </button>
+              <div onClick={onExpandPreview} className="cursor-pointer" title="Click to inspect & rotate scramble">
+                <ScramblePreview
+                  puzzle={puzzle}
+                  scramble={previewScramble}
+                  mode={settings.previewMode}
+                  compact
+                />
+              </div>
+              <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
+                {canToggle3D && (
+                  <button
+                    type="button"
+                    onClick={onTogglePreviewMode}
+                    title={`Switch to ${settings.previewMode === '3d' ? '2D Net' : '3D Cube'}`}
+                    className="px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase opacity-75 hover:opacity-100 transition-opacity cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--bg)',
+                      border: '1px solid var(--border)',
+                      color: 'var(--accent)',
+                    }}
+                  >
+                    {settings.previewMode === '3d' ? '3D' : '2D'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onExpandPreview}
+                  title="Expand interactive scramble view"
+                  className="p-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                  style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
+                >
+                  <Maximize2 className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
           )}
         </div>
       </div>
@@ -909,13 +1129,17 @@ function QuickStatPill({
   label,
   value,
   sub,
+  clickable,
+  onClick,
 }: {
   label: string;
   value: string;
   sub?: string;
+  clickable?: boolean;
+  onClick?: () => void;
 }) {
-  return (
-    <div className="flex flex-col min-w-[66px]">
+  const inner = (
+    <>
       <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
         {label}
       </span>
@@ -927,6 +1151,21 @@ function QuickStatPill({
           {sub}
         </span>
       )}
-    </div>
+    </>
   );
+
+  if (clickable && onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        title={`Inspect ${label} solves & export PNG card`}
+        className="flex flex-col min-w-[66px] text-left rounded-lg px-1.5 py-0.5 -mx-1.5 -my-0.5 transition-colors hover:bg-white/[0.05] cursor-pointer"
+      >
+        {inner}
+      </button>
+    );
+  }
+
+  return <div className="flex flex-col min-w-[66px]">{inner}</div>;
 }

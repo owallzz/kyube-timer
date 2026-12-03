@@ -1,10 +1,11 @@
-import type { Penalty, PuzzleType, Session, Settings, Solve } from '../types';
+import type { AlgMasteryRecord, Penalty, PuzzleType, Session, Settings, Solve } from '../types';
 import { formatSolveTime } from './format';
 
 const STORAGE_KEYS = {
   SESSIONS: 'kyube_timer_sessions_v1',
   ACTIVE_SESSION: 'kyube_timer_active_session_v1',
   SETTINGS: 'kyube_timer_settings_v1',
+  ALG_MASTERY: 'kyube_timer_alg_mastery_v1',
 } as const;
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -19,6 +20,11 @@ export const DEFAULT_SETTINGS: Settings = {
   timerUpdateMode: 'live',
   inputMode: 'timer',
   showScramblePreview: true,
+  previewMode: '3d',
+  touchpadMode: 'single',
+  pbConfetti: true,
+  showCrossHint: true,
+  sidebarCollapsed: false,
   showQuickStats: true,
   phaseCount: 1,
   phaseLabels: ['Cross', 'F2L', 'OLL', 'PLL'],
@@ -27,6 +33,25 @@ export const DEFAULT_SETTINGS: Settings = {
   confirmDelete: false,
   timerScale: 'normal',
 };
+
+export function loadAlgMastery(): Record<string, AlgMasteryRecord> {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.ALG_MASTERY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveAlgMastery(map: Record<string, AlgMasteryRecord>) {
+  try {
+    localStorage.setItem(STORAGE_KEYS.ALG_MASTERY, JSON.stringify(map));
+  } catch {
+    // ignore
+  }
+}
 
 export function createId(prefix = 'id'): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {

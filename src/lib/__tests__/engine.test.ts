@@ -1,7 +1,21 @@
 import { describe, expect, test } from 'bun:test';
-import { createSolvedCube, simulateCubeScramble, simulateClockScramble, simulatePyraminxScramble } from '../cubeState';
+import {
+  createSolvedCube,
+  isCubeSolvedState,
+  simulateCubeScramble,
+  simulateClockScramble,
+  simulatePyraminxScramble,
+} from '../cubeState';
 import { PUZZLES, generateScramble } from '../scrambler';
-import { calculateSessionStats, computeTrimmedAverage, detectNewPBs } from '../stats';
+import {
+  calculateSessionStats,
+  computeDailyActivity,
+  computeTrimmedAverage,
+  detectNewPBs,
+  extractAverageWindow,
+} from '../stats';
+import { solveOptimalCross } from '../crossSolver';
+import { CFOP_ALGORITHMS, invertAlgorithm } from '../algorithms';
 import { formatSolveTime, formatTime, parseManualTime } from '../format';
 import { exportBackupJSON, parseImportedJSON, DEFAULT_SETTINGS } from '../storage';
 import type { Session, Solve } from '../../types';
@@ -190,5 +204,84 @@ describe('Storage & csTimer Import', () => {
     expect(parsed!.sessions[0].solves).toHaveLength(3);
     expect(parsed!.sessions[0].solves[1].penalty).toBe('+2');
     expect(parsed!.sessions[0].solves[2].penalty).toBe('DNF');
+  });
+});
+
+describe('Optimal 3x3 Cross Solver (IDA*)', () => {
+  test('solves White (U) and Yellow (D) cross accurately on random WCA scrambles', () => {
+    for (let trial = 0; trial < 12; trial++) {
+      const scr = generateScramble('333');
+      const { whiteCross, yellowCross } = solveOptimalCross(scr);
+      expect(whiteCross).not.toBeNull();
+      expect(yellowCross).not.toBeNull();
+      expect(whiteCross!.moveCount).toBeLessThanOrEqual(8);
+      expect(yellowCross!.moveCount).toBeLessThanOrEqual(8);
+
+      // Verify White (U=0) cross edges are truly solved in 3x3 cube simulator!
+      const whiteSolved = simulateCubeScramble(3, `${scr} ${whiteCross!.moves.join(' ')}`);
+      // U face edges: [0][1], [1][0], [1][2], [2][1] must be White (0)
+      expect(whiteSolved.faces[0][0][1]).toBe(0);
+      expect(whiteSolved.faces[0][1][0]).toBe(0);
+      expect(whiteSolved.faces[0][1][2]).toBe(0);
+      expect(whiteSolved.faces[0][2][1]).toBe(0);
+      // Side centers match adjacent U edges: F[0][1]=2, R[0][1]=1, L[0][1]=4, B[0][1]=5
+      expect(whiteSolved.faces[2][0][1]).toBe(2);
+      expect(whiteSolved.faces[1][0][1]).toBe(1);
+      expect(whiteSolved.faces[4][0][1]).toBe(4);
+      expect(whiteSolved.faces[5][0][1]).toBe(5);
+
+      // Verify Yellow (D=3) cross edges are truly solved in 3x3 cube simulator!
+      const yellowSolved = simulateCubeScramble(3, `${scr} ${yellowCross!.moves.join(' ')}`);
+      expect(yellowSolved.faces[3][0][1]).toBe(3);
+      expect(yellowSolved.faces[3][1][0]).toBe(3);
+      expect(yellowSolved.faces[3][1][2]).toBe(3);
+      expect(yellowSolved.faces[3][2][1]).toBe(3);
+      expect(yellowSolved.faces[2][2][1]).toBe(2);
+      expect(yellowSolved.faces[1][2][1]).toBe(1);
+      expect(yellowSolved.faces[4][2][1]).toBe(4);
+      expect(yellowSolved.faces[5][2][1]).toBe(5);
+    }
+  });
+});
+
+describe('CFOP Algorithm Library (All 57 OLL + 21 PLL)', () => {
+  test('contains all 21 PLLs and all 57 OLLs', () => {
+    const plls = CFOP_ALGORITHMS.filter((a) => a.group === 'PLL');
+    const olls = CFOP_ALGORITHMS.filter((a) => a.group === 'OLL');
+    expect(plls.length).toBe(21);
+    expect(olls.length).toBe(57);
+  });
+
+  test('every algorithm inverse setup + alg returns cube to solved state', () => {
+    expect(invertAlgorithm("R U R' U'")).toBe("U R U' R'");
+    for (const entry of CFOP_ALGORITHMS) {
+      const state = simulateCubeScramble(3, `${entry.setup} ${entry.alg}`);
+      expect(isCubeSolvedState(state)).toBe(true);
+    }
+  });
+});
+
+describe('Average Window Detail & Daily Activity', () => {
+  test('extracts WCA trimmed Ao5 brackets accurately', () => {
+    const times = [10000, 12000, 11000, 15000, 11500];
+    const solves: Solve[] = times.map((t, i) => ({
+      id: `s${i}`,
+      time: t,
+      penalty: 'OK',
+      scramble: 'R U',
+      puzzle: '333',
+      timestamp: Date.now() - i * 86400000,
+    }));
+    const detail = extractAverageWindow(solves, 5, 4, 'Current Ao5', 2);
+    expect(detail).not.toBeNull();
+    expect(detail!.averageMs).toBe(11500);
+    expect(detail!.entries[0].trimmed).toBe('best');
+    expect(detail!.entries[3].trimmed).toBe('worst');
+    expect(detail!.wcaFormatted).toContain('(10.00)');
+    expect(detail!.wcaFormatted).toContain('(15.00)');
+
+    const activity = computeDailyActivity(solves, 42);
+    expect(activity).toHaveLength(42);
+    expect(activity.reduce((s, d) => s + d.count, 0)).toBe(5);
   });
 });

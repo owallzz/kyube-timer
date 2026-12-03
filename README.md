@@ -2,24 +2,24 @@
 
 # Kyube Timer
 
-A precision, offline-first **speedcubing timer static PWA** built with React, TypeScript, Tailwind CSS, Vite, and Bun.
+A commercial-grade, offline-first **speedcubing timer static PWA** built with React 19, TypeScript, Tailwind CSS v4, Vite, Workbox, and Bun.
 
 ## Features
 
-- **Zero-Latency WCA Timer Engine**: `performance.now()` + direct `requestAnimationFrame` DOM rendering for silky-smooth timing via Spacebar or touch, configurable Stackmat hold delay (`0ms`–`1.0s`), stop cooldown, Focus Mode, `0.00` / `0.000` precision, live/seconds/hidden solve display, and Manual Typing Mode (`1234` → `12.34`, `12.34+` → `+2`, `dnf` → `DNF`).
-- **WCA 15s Inspection**: Optional 15-second countdown with spoken `"8 seconds"` / `"12 seconds"` voice alerts, audio cues, and automatic `+2` (15–17s) / `DNF` (≥17s) penalties.
-- **Multi-Phase Splits**: Track CFOP (`Cross / F2L / OLL / PLL`), Roux (`FB / SB / CMLL / LSE`), BLD (`Memo / Exec`), or custom 2–4 phase splits with per-phase analytics.
-- **Complete WCA Scramble Generator + 2D Visualizers**: Supports `2x2`–`7x7`, `3x3 OH`, `3x3 BLD`, `Pyraminx`, `Megaminx`, `Skewb`, `Square-1` (state-tracked sliceable moves), `Clock`, and 3x3 training subsets (`2-Gen`, `3-Gen`, `MU-Gen`, `Last Layer`, `F2L`) with mathematically accurate 2D SVG scramble previews.
-- **Deep WCA Statistics & Interactive Charts**: Single, Mo3, Ao5, Ao12, Ao25, Ao50, Ao100, Session Mean, Median, Standard Deviation, BPA/WPA, PB detection with chimes, interactive SVG progression chart, and time distribution histogram.
-- **Training Toolkit**: Built-in CFOP Algorithm Library (all 21 PLLs, 2-Look OLL, F2L essentials) with computed top-layer SVG diagrams and 1-click setup practice, F2L Lookahead Metronome (40–240 BPM + Tap Tempo), and Target Pace Goal tracker.
-- **Session Management & csTimer Import**: Multiple named sessions, solve notes/search, JSON backup, CSV export, shareable text summaries, and direct **csTimer** export import.
-- **Static Offline PWA**: Bundled offline fonts (`Inter` + `JetBrains Mono`), Workbox precaching service worker, install prompt, Screen Wake Lock, and 6 curated dark & light themes.
+- **Zero-Latency WCA Timer Engine**: `performance.now()` + direct `requestAnimationFrame` DOM updates via Spacebar, full-screen touch, **Two-Hand Stackmat Touchpads** (mobile/tablet), **Manual Typing** (`1234` → `12.34`, `12.34+` → `+2`, `dnf` → `DNF`), and **Physical Stackmat G3/G4/G5 Audio Input** (1200-baud RS-232 Web Audio decoder).
+- **WCA 15s Inspection & Official Comp Mode**: Spoken `"8 seconds"` / `"12 seconds"` voice alerts, automatic `+2` / `DNF` penalties, and a dedicated **WCA 5-Solve Competition Round** simulator with live BPA/WPA projections and PNG Round Scorecards.
+- **Interactive 3D Cube & 2D Net Scramble Visualizers**: Drag-to-orbit 3D perspective renderer (`2x2`–`7x7`), unfolded WCA 2D nets, Pyraminx, Skewb, Square-1 (state-tracked valid slices), Clock, Megaminx, clickable move-by-move scramble highlighting, and an animated **Step Play** scramble scrubber.
+- **Optimal 3x3 Cross Solver (IDA*)**: Computes exact optimal White (U) & Yellow (D) Cross solutions in milliseconds on demand directly from any 3x3 scramble or inside the Solve Inspector.
+- **3D Virtual Speedcube Simulator**: Practice anywhere using standard Heise / csTimer keyboard bindings with live move counter (HTM), live TPS, automatic start/stop on solved state, and 1-click save to session.
+- **Full 57 OLL + 21 PLL Library & Spaced-Repetition Drill Trainer**: 94 algorithms with mathematically verified setups, computed top-layer SVG diagrams, persistent mastery tracking (`Unseen / Learning / Mastered`), and a timed Drill Trainer with random AUF that prioritizes unmastered cases.
+- **Deep Analytics, Sparklines & PNG Scorecards**: Single, Mo3, Ao5, Ao12, Ao25, Ao50, Ao100, Mean, Median, σ, BPA/WPA, Consistency Grade (`S/A/B/C`), interactive progression chart, distribution histogram, 6-week activity heatmap, clickable WCA average window inspector, PB confetti & chimes, and exportable high-DPI PNG scorecards.
+- **Power-User Ergonomics & Offline PWA**: `Ctrl+K` Spotlight Command Palette, collapsible sidebar, multi-phase splits (CFOP/Roux/BLD), F2L lookahead metronome, Target Goal tracking, csTimer & JSON/CSV import/export, Screen Wake Lock, 6 curated themes, bundled offline fonts, and Workbox precaching.
 
 ## Development (Bun)
 
 ```bash
 bun install
-bun run dev      # Start dev server
+bun run dev      # Start development server
 bun test         # Run unit tests
 bun run build    # Typecheck & build static PWA to dist/
 bun run preview  # Preview production static PWA

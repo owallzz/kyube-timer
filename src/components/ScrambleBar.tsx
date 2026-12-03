@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronLeft,
@@ -10,9 +10,11 @@ import {
   Check,
   X,
   Shuffle,
+  Lightbulb,
 } from 'lucide-react';
 import type { PuzzleType } from '../types';
 import { PUZZLES, getPuzzleMeta } from '../lib/scrambler';
+import { solveOptimalCross } from '../lib/crossSolver';
 
 interface ScrambleBarProps {
   puzzle: PuzzleType;
@@ -20,6 +22,9 @@ interface ScrambleBarProps {
   canGoPrev: boolean;
   locked: boolean;
   dimmed: boolean;
+  showCrossHintButton: boolean;
+  activeStepIndex: number | null;
+  onSelectStepIndex: (idx: number | null) => void;
   onSelectPuzzle: (puzzle: PuzzleType) => void;
   onPrevScramble: () => void;
   onNextScramble: () => void;
@@ -29,6 +34,7 @@ interface ScrambleBarProps {
 }
 
 const CATEGORIES = ['WCA Cubes', 'WCA Side Events', '3x3 Training'] as const;
+const CROSS_ELIGIBLE: PuzzleType[] = ['333', '333oh', '333_2gen', '333_3gen'];
 
 export function ScrambleBar({
   puzzle,
@@ -36,6 +42,9 @@ export function ScrambleBar({
   canGoPrev,
   locked,
   dimmed,
+  showCrossHintButton,
+  activeStepIndex,
+  onSelectStepIndex,
   onSelectPuzzle,
   onPrevScramble,
   onNextScramble,
@@ -47,12 +56,15 @@ export function ScrambleBar({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(scramble);
   const [copied, setCopied] = useState(false);
+  const [crossOpen, setCrossOpen] = useState(false);
   const pickerRef = useRef<HTMLDivElement>(null);
 
   const meta = getPuzzleMeta(puzzle);
+  const canSolveCross = showCrossHintButton && CROSS_ELIGIBLE.includes(puzzle);
 
   useEffect(() => {
     setDraft(scramble);
+    setCrossOpen(false);
   }, [scramble]);
 
   useEffect(() => {
@@ -65,6 +77,12 @@ export function ScrambleBar({
     window.addEventListener('mousedown', onOutside);
     return () => window.removeEventListener('mousedown', onOutside);
   }, [pickerOpen]);
+
+  // Compute optimal cross lazily only when user opens the hint popover!
+  const crossSolutions = useMemo(() => {
+    if (!crossOpen || !canSolveCross) return null;
+    return solveOptimalCross(scramble);
+  }, [canSolveCross, crossOpen, scramble]);
 
   const handleCopy = () => {
     onCopyScramble();
@@ -80,10 +98,14 @@ export function ScrambleBar({
     setEditing(false);
   };
 
-  // Adaptive font sizing based on scramble length
+  const isMultiline = scramble.includes('\n');
+  const tokens = useMemo(
+    () => (isMultiline ? [] : scramble.split(/\s+/).filter(Boolean)),
+    [isMultiline, scramble]
+  );
+
   const isLong = scramble.length > 120;
   const isMedium = scramble.length > 65;
-  const isMultiline = scramble.includes('\n');
 
   return (
     <div
@@ -211,6 +233,38 @@ export function ScrambleBar({
             {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
           </button>
         </div>
+
+        {/* Optimal Cross Hint button (3x3 only) */}
+        {canSolveCross && (
+          <button
+            type="button"
+            onClick={() => setCrossOpen((o) => !o)}
+            title="Compute optimal 3x3 White & Yellow cross solutions"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer"
+            style={{
+              backgroundColor: crossOpen ? 'rgba(251,191,36,0.18)' : 'var(--surface)',
+              color: crossOpen ? '#fbbf24' : 'var(--text-secondary)',
+              border: '1px solid var(--border)',
+            }}
+          >
+            <Lightbulb className="w-3 h-3" />
+            <span className="hidden sm:inline">Cross Hint</span>
+          </button>
+        )}
+
+        {activeStepIndex !== null && (
+          <button
+            type="button"
+            onClick={() => onSelectStepIndex(null)}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer"
+            style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+          >
+            <span>
+              Step {activeStepIndex + 1}/{tokens.length}
+            </span>
+            <X className="w-3 h-3" />
+          </button>
+        )}
       </div>
 
       {/* Scramble text display or custom input */}
@@ -250,20 +304,97 @@ export function ScrambleBar({
             <X className="w-4 h-4" />
           </button>
         </div>
-      ) : (
+      ) : isMultiline ? (
         <div
-          className={`font-mono-timer text-center tracking-wide leading-relaxed select-text mx-auto ${
-            isMultiline
-              ? 'text-xs sm:text-sm whitespace-pre-wrap max-w-xl'
-              : isLong
-                ? 'text-sm sm:text-base max-w-3xl'
-                : isMedium
-                  ? 'text-base sm:text-lg max-w-3xl'
-                  : 'text-lg sm:text-2xl font-medium max-w-3xl'
-          }`}
+          className="font-mono-timer text-center tracking-wide leading-relaxed select-text mx-auto text-xs sm:text-sm whitespace-pre-wrap max-w-xl"
           style={{ color: 'var(--text)' }}
         >
           {scramble}
+        </div>
+      ) : (
+        <div
+          className={`font-mono-timer text-center leading-relaxed mx-auto flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 ${
+            isLong
+              ? 'text-sm sm:text-base max-w-3xl'
+              : isMedium
+                ? 'text-base sm:text-lg max-w-3xl'
+                : 'text-lg sm:text-2xl font-medium max-w-3xl'
+          }`}
+          title="Click any move to preview the cube state up to that move"
+        >
+          {tokens.map((tok, idx) => {
+            const isSelected = activeStepIndex === idx;
+            const isPast = activeStepIndex !== null && idx <= activeStepIndex;
+            const isFuture = activeStepIndex !== null && idx > activeStepIndex;
+            return (
+              <button
+                key={`${idx}-${tok}`}
+                type="button"
+                onClick={() => onSelectStepIndex(isSelected ? null : idx)}
+                className="px-1 rounded-md transition-all cursor-pointer hover:bg-white/[0.07]"
+                style={{
+                  color: isSelected
+                    ? 'var(--accent)'
+                    : isPast
+                      ? 'var(--text)'
+                      : isFuture
+                        ? 'var(--text-muted)'
+                        : 'var(--text)',
+                  backgroundColor: isSelected ? 'var(--accent-soft)' : 'transparent',
+                  opacity: isFuture ? 0.38 : 1,
+                }}
+              >
+                {tok}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Optimal Cross Solver Drawer */}
+      {crossOpen && crossSolutions && (
+        <div
+          className="animate-pop-in mt-2.5 max-w-xl mx-auto rounded-xl px-3.5 py-2.5 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+          style={{
+            backgroundColor: 'var(--surface)',
+            border: '1px solid rgba(251,191,36,0.35)',
+          }}
+        >
+          <div className="space-y-1">
+            {crossSolutions.whiteCross && (
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-slate-100 border border-black/30 shrink-0" />
+                <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                  White (U) [{crossSolutions.whiteCross.moveCount}]:
+                </span>
+                <code className="font-mono-timer font-bold select-text" style={{ color: 'var(--text)' }}>
+                  {crossSolutions.whiteCross.moves.length > 0
+                    ? crossSolutions.whiteCross.moves.join(' ')
+                    : 'Already Solved!'}
+                </code>
+              </div>
+            )}
+            {crossSolutions.yellowCross && (
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-yellow-400 border border-black/30 shrink-0" />
+                <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                  Yellow (D) [{crossSolutions.yellowCross.moveCount}]:
+                </span>
+                <code className="font-mono-timer font-bold select-text" style={{ color: 'var(--text)' }}>
+                  {crossSolutions.yellowCross.moves.length > 0
+                    ? crossSolutions.yellowCross.moves.join(' ')
+                    : 'Already Solved!'}
+                </code>
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setCrossOpen(false)}
+            className="self-end sm:self-center p-1 rounded-lg opacity-65 hover:opacity-100 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
     </div>

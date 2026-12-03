@@ -196,6 +196,26 @@ export function simulateCubeScramble(size: number, scramble: string): CubeState 
   return state;
 }
 
+export function cloneCubeState(state: CubeState): CubeState {
+  return {
+    size: state.size,
+    faces: state.faces.map((grid) => grid.map((row) => [...row])),
+  };
+}
+
+/** Returns true if every face has all stickers of one solid color (rotation-invariant solved check!) */
+export function isCubeSolvedState(state: CubeState): boolean {
+  for (let f = 0; f < 6; f++) {
+    const first = state.faces[f][0][0];
+    for (let r = 0; r < state.size; r++) {
+      for (let c = 0; c < state.size; c++) {
+        if (state.faces[f][r][c] !== first) return false;
+      }
+    }
+  }
+  return true;
+}
+
 // ---------- Clock State Simulator ----------
 export interface ClockState {
   /** 9 front dials (0..11 hours), row-major TL..BR */

@@ -164,6 +164,61 @@ export function SettingsModal({
                 checked={settings.wakeLock}
                 onChange={(v) => onUpdateSettings({ wakeLock: v })}
               />
+              <ToggleRow
+                title="Two-Hand Stackmat Touchpad Mode"
+                description="Show dedicated left and right touch hand-pads on screen (great for tablets & phones)."
+                checked={settings.touchpadMode === 'two-hand'}
+                onChange={(v) => onUpdateSettings({ touchpadMode: v ? 'two-hand' : 'single' })}
+              />
+              <ToggleRow
+                title="Optimal 3x3 Cross Hint"
+                description="Show an on-demand Optimal White & Yellow Cross solver button on 3x3 scrambles."
+                checked={settings.showCrossHint}
+                onChange={(v) => onUpdateSettings({ showCrossHint: v })}
+              />
+
+              {/* Input Source: Timer / Manual / Stackmat Audio */}
+              <div
+                className="rounded-2xl p-3.5 space-y-2.5"
+                style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}
+              >
+                <div>
+                  <div className="text-sm font-semibold" style={{ color: 'var(--text)' }}>
+                    Timer Input Source
+                  </div>
+                  <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                    Use built-in Spacebar/Touch timer, Manual typing, or plug in a physical Stackmat G3/G4/G5 via 3.5mm audio input.
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      ['timer', 'Space / Touch'],
+                      ['manual', 'Manual Entry'],
+                      ['stackmat', 'Stackmat Audio'],
+                    ] as const
+                  ).map(([mode, label]) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => onUpdateSettings({ inputMode: mode })}
+                      className="py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
+                      style={{
+                        backgroundColor:
+                          settings.inputMode === mode ? 'var(--accent-soft)' : 'var(--bg-subtle)',
+                        color:
+                          settings.inputMode === mode ? 'var(--accent)' : 'var(--text-secondary)',
+                        border:
+                          settings.inputMode === mode
+                            ? '1px solid var(--accent)'
+                            : '1px solid var(--border)',
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
               {/* Hold Delay */}
               <div
@@ -323,10 +378,22 @@ export function SettingsModal({
                 onChange={(v) => onUpdateSettings({ focusMode: v })}
               />
               <ToggleRow
-                title="Show 2D Scramble Preview"
-                description="Display the interactive 2D puzzle net in the bottom-right corner of the timer."
+                title="Show Scramble Preview"
+                description="Display the interactive 3D cube or 2D puzzle net in the bottom-right corner."
                 checked={settings.showScramblePreview}
                 onChange={(v) => onUpdateSettings({ showScramblePreview: v })}
+              />
+              <ToggleRow
+                title="Interactive 3D Cube Preview"
+                description="Render 2x2–7x7 scrambles as a live perspective 3D cube instead of flat 2D net."
+                checked={settings.previewMode === '3d'}
+                onChange={(v) => onUpdateSettings({ previewMode: v ? '3d' : '2d' })}
+              />
+              <ToggleRow
+                title="PB Confetti Celebration"
+                description="Trigger a crisp celebratory particle burst when setting a new Personal Best."
+                checked={settings.pbConfetti}
+                onChange={(v) => onUpdateSettings({ pbConfetti: v })}
               />
               <ToggleRow
                 title="Show Quick Stats Bar"

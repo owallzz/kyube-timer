@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { PuzzleType } from '../types';
+import type { PreviewMode, PuzzleType } from '../types';
 import { getPuzzleMeta } from '../lib/scrambler';
 import {
   PYRAMINX_COLORS,
@@ -11,10 +11,13 @@ import {
   simulateSkewbScramble,
   simulateSq1Scramble,
 } from '../lib/cubeState';
+import { Cube3DView } from './Cube3DView';
 
 interface ScramblePreviewProps {
   puzzle: PuzzleType;
   scramble: string;
+  mode?: PreviewMode;
+  interactive3D?: boolean;
   className?: string;
   compact?: boolean;
 }
@@ -450,12 +453,29 @@ function MegaminxPreview({ scramble }: { scramble: string }) {
   );
 }
 
-export function ScramblePreview({ puzzle, scramble, className = '', compact }: ScramblePreviewProps) {
+export function ScramblePreview({
+  puzzle,
+  scramble,
+  mode = '2d',
+  interactive3D = false,
+  className = '',
+  compact,
+}: ScramblePreviewProps) {
   const meta = getPuzzleMeta(puzzle);
+  const use3D = mode === '3d' && meta.previewKind === 'cube';
 
   return (
-    <div className={`flex items-center justify-center ${compact ? 'h-24 w-36' : 'w-full h-full'} ${className}`}>
-      {meta.previewKind === 'cube' && <CubePreview size={meta.cubeSize ?? 3} scramble={scramble} />}
+    <div
+      className={`flex items-center justify-center ${
+        compact ? (use3D ? 'h-24 w-28' : 'h-24 w-36') : 'w-full h-full'
+      } ${className}`}
+    >
+      {meta.previewKind === 'cube' &&
+        (use3D ? (
+          <Cube3DView size={meta.cubeSize ?? 3} scramble={scramble} interactive={interactive3D} />
+        ) : (
+          <CubePreview size={meta.cubeSize ?? 3} scramble={scramble} />
+        ))}
       {meta.previewKind === 'pyraminx' && <PyraminxPreview scramble={scramble} />}
       {meta.previewKind === 'clock' && <ClockPreview scramble={scramble} />}
       {meta.previewKind === 'skewb' && <SkewbPreview scramble={scramble} />}

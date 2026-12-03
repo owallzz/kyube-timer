@@ -273,3 +273,118 @@ export function buildHistogram(solves: Solve[], maxBuckets = 10): HistogramBucke
 
   return buckets;
 }
+
+export interface AverageWindowEntry {
+  solve: Solve;
+  solveNumber: number; // 1-based index in session
+  effectiveMs: number;
+  trimmed: 'best' | 'worst' | null;
+}
+
+export interface AverageWindowDetail {
+  label: string;
+  size: number;
+  averageMs: number;
+  entries: AverageWindowEntry[];
+  wcaFormatted: string;
+}
+
+/**
+ * Extracts exact solve entries and WCA trimmed brackets for any Mo3 / AoN window ending at endIndex.
+ */
+export function extractAverageWindow(
+  solves: Solve[],
+  size: number,
+  endIndex: number,
+  label: string,
+  decimals: 2 | 3 = 2
+): AverageWindowDetail | null {
+  if (endIndex < size - 1 || endIndex >= solves.length) return null;
+  const startIndex = endIndex - size + 1;
+  const slice = solves.slice(startIndex, endIndex + 1);
+  const trim = size <= 3 ? 0 : Math.ceil(size * 0.05);
+
+  const indexed = slice.map((solve, offset) => ({
+    offset,
+    solve,
+    solveNumber: startIndex + offset + 1,
+    effectiveMs: getEffectiveTime(solve),
+  }));
+
+  const sorted = [...indexed].sort((a, b) => a.effectiveMs - b.effectiveMs);
+  const bestOffsets = new Set(sorted.slice(0, trim).map((x) => x.offset));
+  const worstOffsets = new Set(sorted.slice(size - trim).map((x) => x.offset));
+
+  const entries: AverageWindowEntry[] = indexed.map((item) => ({
+    solve: item.solve,
+    solveNumber: item.solveNumber,
+    effectiveMs: item.effectiveMs,
+    trimmed: bestOffsets.has(item.offset)
+      ? 'best'
+      : worstOffsets.has(item.offset)
+        ? 'worst'
+        : null,
+  }));
+
+  const averageMs = computeTrimmedAverage(
+    indexed.map((x) => x.effectiveMs),
+    trim
+  );
+
+  const listStr = entries
+    .map((e) => {
+      const t =
+        e.solve.penalty === 'DNF'
+          ? 'DNF'
+          : formatTime(e.effectiveMs, decimals, { showPlus: e.solve.penalty === '+2' });
+      return e.trimmed ? `(${t})` : t;
+    })
+    .join(', ');
+
+  const wcaFormatted = `${label}: ${formatTime(averageMs, decimals)} = ${listStr}`;
+
+  return {
+    label,
+    size,
+    averageMs,
+    entries,
+    wcaFormatted,
+  };
+}
+
+export interface ActivityDay {
+  dateKey: string; // YYYY-MM-DD
+  label: string;
+  count: number;
+}
+
+/** Builds daily solve counts for the past N days (oldest -> today) for an activity heatmap */
+export function computeDailyActivity(solves: Solve[], days = 42): ActivityDay[] {
+  const counts = new Map<string, number>();
+  for (const s of solves) {
+    const d = new Date(s.timestamp);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+      d.getDate()
+    ).padStart(2, '0')}`;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+
+  const out: ActivityDay[] = [];
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - i);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+      d.getDate()
+    ).padStart(2, '0')}`;
+    out.push({
+      dateKey: key,
+      label: d.toLocaleDateString([], { month: 'short', day: 'numeric' }),
+      count: counts.get(key) ?? 0,
+    });
+  }
+  return out;
+}
+

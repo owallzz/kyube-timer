@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BarChart3, Download, TrendingUp, X, Target, Flag } from 'lucide-react';
+import { BarChart3, Calendar, Download, Flag, ImageDown, Target, TrendingUp, X } from 'lucide-react';
 import type { Session, SessionStats, Settings } from '../types';
 import { formatTime, getEffectiveTime } from '../lib/format';
-import { buildHistogram } from '../lib/stats';
+import { buildHistogram, computeDailyActivity } from '../lib/stats';
+import { getPuzzleMeta } from '../lib/scrambler';
+import { downloadScorecardPNG } from '../lib/scorecard';
 
 interface AnalyticsModalProps {
   open: boolean;
@@ -62,6 +64,14 @@ export function AnalyticsModal({
   }, [range, session.solves, stats.rollingAo5, stats.rollingAo12]);
 
   const histogram = useMemo(() => buildHistogram(session.solves, 9), [session.solves]);
+  const activityDays = useMemo(() => computeDailyActivity(session.solves, 42), [session.solves]);
+
+  const consistency = useMemo(() => {
+    if (!stats.mean || !stats.stdDev || stats.mean <= 0) return null;
+    const cv = (stats.stdDev / stats.mean) * 100;
+    const grade = cv < 8 ? 'S' : cv < 12 ? 'A' : cv < 18 ? 'B' : 'C';
+    return { cv: cv.toFixed(1), grade };
+  }, [stats.mean, stats.stdDev]);
 
   // Average phase splits across solves that recorded splits
   const splitAverages = useMemo(() => {
@@ -194,6 +204,42 @@ export function AnalyticsModal({
           <div className="flex items-center gap-2">
             <button
               type="button"
+              onClick={() => {
+                const meta = getPuzzleMeta(session.puzzle);
+                downloadScorecardPNG(`kyube-session-${meta.id}.png`, {
+                  badge: `${meta.name} Session Report`,
+                  headline: formatTime(stats.ao5.best ?? stats.single.best, settings.decimals),
+                  subtitle:
+                    stats.ao5.best !== null
+                      ? `Personal Best Ao5 • ${stats.count} Solves`
+                      : `Personal Best Single • ${stats.count} Solves`,
+                  sessionName: session.name,
+                  puzzleName: meta.name,
+                  dateLabel: new Date().toLocaleDateString([], {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                  }),
+                  metrics: [
+                    { label: 'Best Single', value: formatTime(stats.single.best, settings.decimals) },
+                    { label: 'Best Ao5', value: formatTime(stats.ao5.best, settings.decimals) },
+                    { label: 'Best Ao12', value: formatTime(stats.ao12.best, settings.decimals) },
+                    { label: 'Session Mean', value: formatTime(stats.mean, settings.decimals) },
+                  ],
+                });
+              }}
+              disabled={session.solves.length === 0}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-35"
+              style={{
+                backgroundColor: 'var(--accent-soft)',
+                color: 'var(--accent)',
+              }}
+            >
+              <ImageDown className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">PNG Card</span>
+            </button>
+            <button
+              type="button"
               onClick={onExportCSV}
               disabled={session.solves.length === 0}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-35"
@@ -204,7 +250,7 @@ export function AnalyticsModal({
               }}
             >
               <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Export CSV</span>
+              <span className="hidden sm:inline">CSV</span>
             </button>
             <button
               type="button"
@@ -552,6 +598,56 @@ export function AnalyticsModal({
                   </div>
                 ))}
               </div>
+            </div>
+          </div>
+
+          {/* 6-Week Practice Activity Heatmap & Consistency */}
+          <div
+            className="rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            style={{
+              backgroundColor: 'var(--surface)',
+              border: '1px solid var(--border)',
+            }}
+          >
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <Calendar className="w-4 h-4" style={{ color: 'var(--accent)' }} />
+                <h3 className="text-sm font-bold" style={{ color: 'var(--text)' }}>
+                  6-Week Practice Volume
+                </h3>
+              </div>
+              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                {consistency
+                  ? `Consistency Grade ${consistency.grade} (CV ${consistency.cv}%)`
+                  : 'Complete 2+ solves to calculate consistency grade'}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-14 gap-1.5">
+              {activityDays.map((day) => {
+                const intensity =
+                  day.count === 0
+                    ? 0.06
+                    : day.count < 5
+                      ? 0.3
+                      : day.count < 15
+                        ? 0.55
+                        : day.count < 35
+                          ? 0.8
+                          : 1;
+                return (
+                  <div
+                    key={day.dateKey}
+                    title={`${day.label}: ${day.count} solve${day.count === 1 ? '' : 's'}`}
+                    className="w-4 h-4 rounded-sm transition-transform hover:scale-125"
+                    style={{
+                      backgroundColor: day.count === 0 ? 'var(--bg-subtle)' : 'var(--accent)',
+                      opacity: day.count === 0 ? 1 : intensity,
+                      border: '1px solid var(--border)',
+                    }}
+                  />
+                );
+              })}
             </div>
           </div>
 

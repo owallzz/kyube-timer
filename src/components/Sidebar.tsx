@@ -17,12 +17,19 @@ import type { Session, SessionStats, Settings, Solve } from '../types';
 import { formatSolveTime, formatTime, getEffectiveTime } from '../lib/format';
 import { getPuzzleMeta } from '../lib/scrambler';
 
+export interface AverageInspectRequest {
+  size: number;
+  endIndex: number;
+  label: string;
+}
+
 interface SidebarProps {
   sessions: Session[];
   activeSession: Session;
   stats: SessionStats;
   settings: Settings;
   dimmed: boolean;
+  collapsed: boolean;
   mobileOpen: boolean;
   onCloseMobile: () => void;
   onSelectSession: (id: string) => void;
@@ -31,8 +38,59 @@ interface SidebarProps {
   onDeleteSession: (id: string) => void;
   onClearSession: (id: string) => void;
   onSelectSolve: (solve: Solve) => void;
+  onInspectAverage: (req: AverageInspectRequest) => void;
   onOpenAnalytics: () => void;
   onCopySummary: () => void;
+}
+
+function MiniSparkline({ solves }: { solves: Solve[] }) {
+  const pts = useMemo(() => {
+    const valid = solves
+      .slice(-24)
+      .map(getEffectiveTime)
+      .filter(Number.isFinite);
+    if (valid.length < 3) return null;
+
+    const min = Math.min(...valid);
+    const max = Math.max(...valid);
+    const span = Math.max(max - min, 500);
+    const W = 220;
+    const H = 30;
+
+    const coords = valid.map((v, i) => {
+      const x = (i / (valid.length - 1)) * W;
+      const y = H - 3 - ((v - min) / span) * (H - 6);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+
+    const line = `M ${coords.join(' L ')}`;
+    const area = `${line} L ${W},${H} L 0,${H} Z`;
+    const lastCoord = coords[coords.length - 1].split(',');
+    return { line, area, lx: Number(lastCoord[0]), ly: Number(lastCoord[1]) };
+  }, [solves]);
+
+  if (!pts) return null;
+
+  return (
+    <svg viewBox="0 0 220 30" className="w-full h-7 mt-2 overflow-visible" aria-hidden="true">
+      <defs>
+        <linearGradient id="sparkFill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={pts.area} fill="url(#sparkFill)" />
+      <path
+        d={pts.line}
+        fill="none"
+        stroke="var(--accent)"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx={pts.lx} cy={pts.ly} r="2.6" fill="var(--accent)" />
+    </svg>
+  );
 }
 
 export function Sidebar({
@@ -41,6 +99,7 @@ export function Sidebar({
   stats,
   settings,
   dimmed,
+  collapsed,
   mobileOpen,
   onCloseMobile,
   onSelectSession,
@@ -49,6 +108,7 @@ export function Sidebar({
   onDeleteSession,
   onClearSession,
   onSelectSolve,
+  onInspectAverage,
   onOpenAnalytics,
   onCopySummary,
 }: SidebarProps) {
@@ -60,8 +120,8 @@ export function Sidebar({
   const [showSearch, setShowSearch] = useState(false);
 
   const puzzleMeta = getPuzzleMeta(activeSession.puzzle);
+  const lastIdx = activeSession.solves.length - 1;
 
-  // Reverse chronological list with original 1-based index preserved
   const displayedSolves = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const list = activeSession.solves.map((solve, idx) => ({
@@ -109,14 +169,36 @@ export function Sidebar({
     setRenaming(false);
   };
 
-  const statRows: { label: string; current: number | null; best: number | null }[] = [
-    { label: 'Single', current: stats.single.current, best: stats.single.best },
-    { label: 'Mo3', current: stats.mo3.current, best: stats.mo3.best },
-    { label: 'Ao5', current: stats.ao5.current, best: stats.ao5.best },
-    { label: 'Ao12', current: stats.ao12.current, best: stats.ao12.best },
-    { label: 'Ao50', current: stats.ao50.current, best: stats.ao50.best },
-    { label: 'Ao100', current: stats.ao100.current, best: stats.ao100.best },
+  const statRows: {
+    label: string;
+    size: number;
+    current: number | null;
+    best: number | null;
+    bestIndex: number;
+  }[] = [
+    { label: 'Single', size: 1, current: stats.single.current, best: stats.single.best, bestIndex: stats.single.bestIndex },
+    { label: 'Mo3', size: 3, current: stats.mo3.current, best: stats.mo3.best, bestIndex: stats.mo3.bestIndex },
+    { label: 'Ao5', size: 5, current: stats.ao5.current, best: stats.ao5.best, bestIndex: stats.ao5.bestIndex },
+    { label: 'Ao12', size: 12, current: stats.ao12.current, best: stats.ao12.best, bestIndex: stats.ao12.bestIndex },
+    { label: 'Ao50', size: 50, current: stats.ao50.current, best: stats.ao50.best, bestIndex: stats.ao50.bestIndex },
+    { label: 'Ao100', size: 100, current: stats.ao100.current, best: stats.ao100.best, bestIndex: stats.ao100.bestIndex },
   ];
+
+  const handleCellClick = (row: (typeof statRows)[number], isBest: boolean) => {
+    const idx = isBest ? row.bestIndex : lastIdx;
+    if (idx < 0 || idx >= activeSession.solves.length) return;
+    if (row.size === 1) {
+      onSelectSolve(activeSession.solves[idx]);
+      return;
+    }
+    if (idx >= row.size - 1) {
+      onInspectAverage({
+        size: row.size,
+        endIndex: idx,
+        label: `${isBest ? 'Best' : 'Current'} ${row.label}`,
+      });
+    }
+  };
 
   const content = (
     <aside
@@ -356,13 +438,14 @@ export function Sidebar({
         </div>
       </div>
 
-      {/* WCA Statistics Table */}
+      {/* WCA Statistics Table + Live Sparkline */}
       <div className="p-3" style={{ borderBottom: '1px solid var(--border)' }}>
         <div
           className="rounded-xl p-2.5"
           style={{
             backgroundColor: 'var(--surface)',
             border: '1px solid var(--border)',
+            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.04)',
           }}
         >
           <div
@@ -377,23 +460,34 @@ export function Sidebar({
             <span className="text-right">Best</span>
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-0.5">
             {statRows.map((row) => (
               <div key={row.label} className="grid grid-cols-3 items-center text-xs">
                 <span className="font-medium" style={{ color: 'var(--text-secondary)' }}>
                   {row.label}
                 </span>
-                <span className="text-right font-mono-timer font-semibold" style={{ color: 'var(--text)' }}>
+                <button
+                  type="button"
+                  disabled={row.current === null}
+                  onClick={() => handleCellClick(row, false)}
+                  title={row.current !== null ? `Inspect current ${row.label}` : undefined}
+                  className="text-right font-mono-timer font-semibold py-0.5 rounded-md hover:underline disabled:no-underline cursor-pointer disabled:cursor-default"
+                  style={{ color: row.current !== null ? 'var(--text)' : 'var(--text-muted)' }}
+                >
                   {formatTime(row.current, settings.decimals)}
-                </span>
-                <span
-                  className="text-right font-mono-timer font-semibold"
+                </button>
+                <button
+                  type="button"
+                  disabled={row.best === null}
+                  onClick={() => handleCellClick(row, true)}
+                  title={row.best !== null ? `Inspect PB ${row.label}` : undefined}
+                  className="text-right font-mono-timer font-semibold py-0.5 rounded-md hover:underline disabled:no-underline cursor-pointer disabled:cursor-default"
                   style={{
                     color: row.best !== null && Number.isFinite(row.best) ? 'var(--accent)' : 'var(--text-muted)',
                   }}
                 >
                   {formatTime(row.best, settings.decimals)}
-                </span>
+                </button>
               </div>
             ))}
           </div>
@@ -415,6 +509,8 @@ export function Sidebar({
               </strong>
             </span>
           </div>
+
+          <MiniSparkline solves={activeSession.solves} />
         </div>
       </div>
 
@@ -523,14 +619,16 @@ export function Sidebar({
 
   return (
     <>
-      {/* Desktop persistent sidebar */}
-      <div
-        className={`hidden lg:flex h-full chrome-transition ${
-          dimmed ? 'opacity-0 pointer-events-none -translate-x-3' : 'opacity-100 translate-x-0'
-        }`}
-      >
-        {content}
-      </div>
+      {/* Desktop persistent collapsible sidebar */}
+      {!collapsed && (
+        <div
+          className={`hidden lg:flex h-full chrome-transition ${
+            dimmed ? 'opacity-0 pointer-events-none -translate-x-3' : 'opacity-100 translate-x-0'
+          }`}
+        >
+          {content}
+        </div>
+      )}
 
       {/* Mobile slide-over drawer */}
       {mobileOpen && (

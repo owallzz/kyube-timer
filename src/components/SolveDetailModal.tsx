@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
-import { Check, Copy, Trash2, X, Clock, Calendar, MessageSquare, Flag } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Calendar, Check, Clock, Copy, Flag, ImageDown, Lightbulb, MessageSquare, Trash2, X } from 'lucide-react';
 import type { Penalty, Settings, Solve } from '../types';
 import { formatSolveTime, formatTime } from '../lib/format';
 import { getPuzzleMeta } from '../lib/scrambler';
+import { solveOptimalCross } from '../lib/crossSolver';
+import { downloadScorecardPNG } from '../lib/scorecard';
 import { ScramblePreview } from './ScramblePreview';
 
 interface SolveDetailModalProps {
@@ -28,9 +30,17 @@ export function SolveDetailModal({
 }: SolveDetailModalProps) {
   const [comment, setComment] = useState(solve?.comment ?? '');
   const [copied, setCopied] = useState(false);
+  const [viewMode, setViewMode] = useState<'2d' | '3d'>(settings.previewMode);
 
   useEffect(() => {
     setComment(solve?.comment ?? '');
+    setViewMode(settings.previewMode);
+  }, [settings.previewMode, solve]);
+
+  const crossHint = useMemo(() => {
+    if (!solve) return null;
+    if (solve.puzzle !== '333' && solve.puzzle !== '333oh') return null;
+    return solveOptimalCross(solve.scramble);
   }, [solve]);
 
   useEffect(() => {
@@ -154,24 +164,68 @@ export function SolveDetailModal({
               <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
                 Scramble
               </span>
-              <button
-                type="button"
-                onClick={() => {
-                  onUseScramble(solve.scramble);
-                  onClose();
-                }}
-                className="text-[11px] font-semibold cursor-pointer hover:underline"
-                style={{ color: 'var(--accent)' }}
-              >
-                Retry this scramble
-              </button>
+              <div className="flex items-center gap-2.5">
+                {meta.previewKind === 'cube' && (
+                  <button
+                    type="button"
+                    onClick={() => setViewMode((m) => (m === '3d' ? '2d' : '3d'))}
+                    className="text-[11px] font-semibold cursor-pointer px-2 py-0.5 rounded-md"
+                    style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-secondary)' }}
+                  >
+                    {viewMode === '3d' ? 'Switch to 2D' : 'Switch to 3D'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    onUseScramble(solve.scramble);
+                    onClose();
+                  }}
+                  className="text-[11px] font-semibold cursor-pointer hover:underline"
+                  style={{ color: 'var(--accent)' }}
+                >
+                  Retry this scramble
+                </button>
+              </div>
             </div>
             <p className="font-mono-timer text-sm leading-relaxed select-text" style={{ color: 'var(--text)' }}>
               {solve.scramble}
             </p>
-            <div className="h-36 flex items-center justify-center pt-1">
-              <ScramblePreview puzzle={solve.puzzle} scramble={solve.scramble} />
+            <div className="h-44 flex items-center justify-center pt-1">
+              <ScramblePreview
+                puzzle={solve.puzzle}
+                scramble={solve.scramble}
+                mode={viewMode}
+                interactive3D
+              />
             </div>
+
+            {crossHint && (crossHint.whiteCross || crossHint.yellowCross) && (
+              <div
+                className="pt-2.5 text-[11px] space-y-1"
+                style={{ borderTop: '1px solid var(--border)', color: 'var(--text-secondary)' }}
+              >
+                <div className="flex items-center gap-1 font-bold uppercase text-[10px]" style={{ color: '#fbbf24' }}>
+                  <Lightbulb className="w-3 h-3" /> Optimal Cross Solutions
+                </div>
+                {crossHint.whiteCross && (
+                  <div>
+                    White (U) [{crossHint.whiteCross.moveCount}]:{' '}
+                    <code className="font-mono-timer font-semibold" style={{ color: 'var(--text)' }}>
+                      {crossHint.whiteCross.moves.join(' ') || 'Solved'}
+                    </code>
+                  </div>
+                )}
+                {crossHint.yellowCross && (
+                  <div>
+                    Yellow (D) [{crossHint.yellowCross.moveCount}]:{' '}
+                    <code className="font-mono-timer font-semibold" style={{ color: 'var(--text)' }}>
+                      {crossHint.yellowCross.moves.join(' ') || 'Solved'}
+                    </code>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Phase splits if recorded */}
@@ -279,15 +333,50 @@ export function SolveDetailModal({
             <span>Delete</span>
           </button>
 
-          <button
-            type="button"
-            onClick={handleCopy}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
-            style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
-          >
-            {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-            <span>{copied ? 'Copied!' : 'Copy Result'}</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                downloadScorecardPNG(`kyube-solve-${solveNumber}.png`, {
+                  badge: `${meta.name} Single`,
+                  headline: formatSolveTime(solve, settings.decimals),
+                  subtitle: solve.comment ? `“${solve.comment}”` : `Solve #${solveNumber}`,
+                  sessionName: meta.name,
+                  puzzleName: meta.name,
+                  dateLabel: new Date(solve.timestamp).toLocaleDateString([], {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                  }),
+                  metrics: [
+                    { label: 'Raw Time', value: formatTime(solve.time, settings.decimals) },
+                    { label: 'Penalty', value: solve.penalty },
+                    { label: 'Event', value: meta.shortName },
+                  ],
+                  footerNote: `Scramble: ${solve.scramble.slice(0, 72)}`,
+                });
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
+              style={{
+                backgroundColor: 'var(--surface)',
+                border: '1px solid var(--border-strong)',
+                color: 'var(--text)',
+              }}
+            >
+              <ImageDown className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+              <span>PNG Card</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCopy}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
+              style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
+            >
+              {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copied ? 'Copied!' : 'Copy Result'}</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
