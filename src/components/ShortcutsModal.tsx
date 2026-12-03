@@ -41,11 +41,7 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="fixed inset-0 bg-black/65 backdrop-blur-xs" onClick={onClose} />
       <div
-        className="animate-pop-in relative z-10 w-full max-w-md rounded-2xl shadow-2xl overflow-hidden"
-        style={{
-          backgroundColor: 'var(--surface-elevated)',
-          border: '1px solid var(--border-strong)',
-        }}
+        className="studio-modal animate-pop-in relative z-10 w-full max-w-md rounded-2xl overflow-hidden"
       >
         <div
           className="px-5 py-4 flex items-center justify-between"

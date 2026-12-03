@@ -92,11 +92,7 @@ export function AverageDetailModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="fixed inset-0 bg-black/70 backdrop-blur-xs" onClick={onClose} />
       <div
-        className="animate-pop-in relative z-10 w-full max-w-lg max-h-[85vh] flex flex-col rounded-2xl shadow-2xl overflow-hidden"
-        style={{
-          backgroundColor: 'var(--surface-elevated)',
-          border: '1px solid var(--border-strong)',
-        }}
+        className="studio-modal animate-pop-in relative z-10 w-full max-w-lg max-h-[85vh] flex flex-col rounded-2xl overflow-hidden"
       >
         <div
           className="px-5 py-4 flex items-center justify-between shrink-0"
@@ -148,7 +144,7 @@ export function AverageDetailModal({
                   onClose();
                   onSelectSolve(entry.solve);
                 }}
-                className="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl text-left transition-colors hover:bg-white/[0.04] cursor-pointer"
+                className="row-hover w-full flex items-center justify-between gap-3 px-3 py-2 rounded-xl text-left transition-colors cursor-pointer"
                 style={{
                   backgroundColor: 'var(--surface)',
                   border: '1px solid var(--border)',

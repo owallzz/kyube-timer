@@ -2,13 +2,14 @@
 
 export type FaceId = 0 | 1 | 2 | 3 | 4 | 5; // U, R, F, D, L, B
 
+// Vivid GAN / MoYu magnetic speedcube palette
 export const WCA_COLORS: Record<FaceId, string> = {
-  0: '#f8fafc', // U - White
-  1: '#ef4444', // R - Red
-  2: '#22c55e', // F - Green
-  3: '#facc15', // D - Yellow
-  4: '#f97316', // L - Orange
-  5: '#3b82f6', // B - Blue
+  0: '#f8fafc', // U - Crisp Pearl White
+  1: '#ef3e4a', // R - Crimson Speed Red
+  2: '#16c964', // F - Vibrant Emerald Green
+  3: '#ffd60a', // D - Electric Sun Yellow
+  4: '#ff7a18', // L - Vivid Tangerine Orange
+  5: '#2575fc', // B - Cobalt Speed Blue
 };
 
 export interface CubeState {

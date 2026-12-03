@@ -498,13 +498,22 @@ export function App() {
     [activeSession.id]
   );
 
+  const handleQuickTogglePenalty = useCallback(
+    (solveId: string, target: '+2' | 'DNF') => {
+      const existing = activeSession.solves.find((s) => s.id === solveId);
+      if (!existing) return;
+      const next: Penalty = existing.penalty === target ? 'OK' : target;
+      handleUpdateSolvePenalty(solveId, next);
+    },
+    [activeSession.solves, handleUpdateSolvePenalty]
+  );
+
   const handleToggleLastPenalty = useCallback(
     (target: '+2' | 'DNF') => {
       if (!lastSolve) return;
-      const next: Penalty = lastSolve.penalty === target ? 'OK' : target;
-      handleUpdateSolvePenalty(lastSolve.id, next);
+      handleQuickTogglePenalty(lastSolve.id, target);
     },
-    [handleUpdateSolvePenalty, lastSolve]
+    [handleQuickTogglePenalty, lastSolve]
   );
 
   const handleUpdateSolveComment = useCallback(
@@ -746,6 +755,8 @@ export function App() {
           setSelectedSolveId(solve.id);
           setMobileSidebarOpen(false);
         }}
+        onQuickPenalty={handleQuickTogglePenalty}
+        onQuickDeleteSolve={handleDeleteSolve}
         onInspectAverage={(req) => {
           setAvgInspectReq(req);
           setMobileSidebarOpen(false);
@@ -756,23 +767,25 @@ export function App() {
 
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-        {/* Top App Bar */}
+        {/* Top Studio App Bar */}
         <header
-          className={`chrome-transition h-14 px-3 sm:px-5 flex items-center justify-between gap-2 shrink-0 ${
+          className={`chrome-transition h-14 px-3 sm:px-5 flex items-center justify-between gap-3 shrink-0 ${
             focusDimmed ? 'opacity-0 pointer-events-none -translate-y-2' : 'opacity-100 translate-y-0'
           }`}
-          style={{ borderBottom: '1px solid var(--border)' }}
+          style={{
+            borderBottom: '1px solid var(--border)',
+            backgroundColor: 'var(--bg-subtle)',
+          }}
         >
-          {/* Left: Sidebar toggle + Brand + Status Pills */}
+          {/* Left: Sidebar toggle + Brand + Collapsed Session Pill */}
           <div className="flex items-center gap-2 min-w-0">
-            {/* Desktop sidebar collapse toggle */}
             <button
               type="button"
               onClick={() => updateSettings({ sidebarCollapsed: !settings.sidebarCollapsed })}
               title="Toggle sidebar ([)"
-              className="hidden lg:inline-flex p-2 rounded-xl transition-colors cursor-pointer"
+              className="hidden lg:inline-flex p-2 rounded-xl transition-colors cursor-pointer row-hover"
               style={{
-                backgroundColor: settings.sidebarCollapsed ? 'var(--accent-soft)' : 'var(--surface)',
+                backgroundColor: settings.sidebarCollapsed ? 'var(--accent-soft)' : 'transparent',
                 border: '1px solid var(--border)',
                 color: settings.sidebarCollapsed ? 'var(--accent)' : 'var(--text-secondary)',
               }}
@@ -780,7 +793,6 @@ export function App() {
               <PanelLeft className="w-4 h-4" />
             </button>
 
-            {/* Mobile history drawer toggle */}
             <button
               type="button"
               onClick={() => setMobileSidebarOpen(true)}
@@ -802,6 +814,22 @@ export function App() {
                 <span style={{ color: 'var(--accent)' }}>Timer</span>
               </span>
             </div>
+
+            {settings.sidebarCollapsed && (
+              <button
+                type="button"
+                onClick={() => updateSettings({ sidebarCollapsed: false })}
+                className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--surface)',
+                  border: '1px solid var(--border)',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                <span className="truncate max-w-[120px]">{activeSession.name}</span>
+                <span className="font-mono-timer opacity-60">({activeSession.solves.length})</span>
+              </button>
+            )}
 
             {!isOnline && (
               <span
@@ -828,14 +856,75 @@ export function App() {
             )}
           </div>
 
-          {/* Right: Action Controls */}
+          {/* Center: Cohesive Segmented Mode Capsule */}
+          <div
+            className="hidden md:inline-flex items-center p-0.5 rounded-xl"
+            style={{
+              backgroundColor: 'var(--surface)',
+              border: '1px solid var(--border)',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => updateSettings({ inspectionEnabled: !settings.inspectionEnabled })}
+              title="Toggle WCA 15s Inspection"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
+              style={{
+                backgroundColor: settings.inspectionEnabled ? 'rgba(245,158,11,0.18)' : 'transparent',
+                color: settings.inspectionEnabled ? 'var(--warn)' : 'var(--text-secondary)',
+              }}
+            >
+              <TimerIcon className="w-3.5 h-3.5" />
+              <span>15s WCA</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleCompMode}
+              title="WCA 5-Solve Competition Round (C)"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
+              style={{
+                backgroundColor: compMode ? 'rgba(16,185,129,0.18)' : 'transparent',
+                color: compMode ? 'var(--ready)' : 'var(--text-secondary)',
+              }}
+            >
+              <Trophy className="w-3.5 h-3.5" />
+              <span>Comp</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setVirtualCubeOpen(true)}
+              title="3D Virtual Speedcube Simulator (V)"
+              className="row-hover inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              <Box className="w-3.5 h-3.5" />
+              <span>Virtual 3D</span>
+            </button>
+          </div>
+
+          {/* Right: Quick Search + Primary Utility Actions */}
           <div className="flex items-center gap-1.5">
-            {/* Command Palette trigger */}
+            {/* Mobile compact WCA 15s + Comp toggles */}
+            <button
+              type="button"
+              onClick={() => updateSettings({ inspectionEnabled: !settings.inspectionEnabled })}
+              title="Toggle WCA 15s Inspection"
+              className="md:hidden inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
+              style={{
+                backgroundColor: settings.inspectionEnabled ? 'rgba(245,158,11,0.18)' : 'var(--surface)',
+                color: settings.inspectionEnabled ? 'var(--warn)' : 'var(--text-secondary)',
+                border: '1px solid var(--border)',
+              }}
+            >
+              <TimerIcon className="w-3.5 h-3.5" />
+              <span className="hidden xs:inline">15s</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setCommandPaletteOpen(true)}
               title="Command Palette (Ctrl+K)"
-              className="hidden xl:inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs transition-colors cursor-pointer"
+              className="hidden xl:inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs cursor-pointer row-hover"
               style={{
                 backgroundColor: 'var(--surface)',
                 border: '1px solid var(--border)',
@@ -843,98 +932,71 @@ export function App() {
               }}
             >
               <Command className="w-3 h-3" />
-              <span>Quick Actions</span>
-              <kbd className="font-mono-timer text-[10px] px-1 rounded bg-white/5">Ctrl+K</kbd>
+              <span>Actions</span>
+              <kbd
+                className="font-mono-timer text-[10px] px-1.5 py-0.5 rounded"
+                style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-secondary)' }}
+              >
+                Ctrl+K
+              </kbd>
             </button>
 
-            {/* WCA Comp Round Toggle */}
-            <button
-              type="button"
-              onClick={handleToggleCompMode}
-              title="WCA 5-Solve Competition Round (C)"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
-              style={{
-                backgroundColor: compMode ? 'rgba(16,185,129,0.18)' : 'var(--surface)',
-                color: compMode ? 'var(--ready)' : 'var(--text-secondary)',
-                border: compMode ? '1px solid rgba(16,185,129,0.4)' : '1px solid var(--border)',
-              }}
-            >
-              <Trophy className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">Comp</span>
-            </button>
-
-            {/* WCA Inspection Quick Toggle */}
-            <button
-              type="button"
-              onClick={() => updateSettings({ inspectionEnabled: !settings.inspectionEnabled })}
-              title="Toggle WCA 15s Inspection"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
-              style={{
-                backgroundColor: settings.inspectionEnabled
-                  ? 'rgba(245,158,11,0.18)'
-                  : 'var(--surface)',
-                color: settings.inspectionEnabled ? 'var(--warn)' : 'var(--text-secondary)',
-                border: settings.inspectionEnabled
-                  ? '1px solid rgba(245,158,11,0.4)'
-                  : '1px solid var(--border)',
-              }}
-            >
-              <TimerIcon className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">15s</span>
-            </button>
-
-            {/* 3D Virtual Cube */}
-            <button
-              type="button"
-              onClick={() => setVirtualCubeOpen(true)}
-              title="3D Virtual Speedcube Simulator (V)"
-              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+            <div
+              className="inline-flex items-center p-0.5 rounded-xl"
               style={{
                 backgroundColor: 'var(--surface)',
                 border: '1px solid var(--border)',
-                color: 'var(--text-secondary)',
               }}
             >
-              <Box className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">Virtual</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setAnalyticsOpen(true)}
+                title="Analytics & Charts (A)"
+                className="row-hover inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                <BarChart3 className="w-3.5 h-3.5" />
+                <span className="hidden lg:inline">Analytics</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setAnalyticsOpen(true)}
-              title="Analytics & Charts (A)"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
-              style={{
-                backgroundColor: 'var(--surface)',
-                border: '1px solid var(--border)',
-                color: 'var(--text-secondary)',
-              }}
-            >
-              <BarChart3 className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">Analytics</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setToolsOpen(true)}
+                title="Algorithms, Drill Trainer & Metronome (T)"
+                className="row-hover inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                <Wrench className="w-3.5 h-3.5" />
+                <span className="hidden lg:inline">Tools</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setToolsOpen(true)}
-              title="Algorithms, Drill Trainer & Metronome (T)"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
-              style={{
-                backgroundColor: 'var(--surface)',
-                border: '1px solid var(--border)',
-                color: 'var(--text-secondary)',
-              }}
-            >
-              <Wrench className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">Tools</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setShortcutsOpen(true)}
+                title="Keyboard Shortcuts (?)"
+                className="row-hover hidden sm:inline-flex p-1.5 rounded-lg cursor-pointer"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                <Keyboard className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                title="Settings (S)"
+                className="row-hover p-1.5 rounded-lg cursor-pointer"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                <SettingsIcon className="w-3.5 h-3.5" />
+              </button>
+            </div>
 
             {canInstall && (
               <button
                 type="button"
                 onClick={promptInstall}
                 title="Install Kyube Timer as offline app"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer"
                 style={{
                   backgroundColor: 'var(--accent)',
                   color: 'var(--accent-fg)',
@@ -944,34 +1006,6 @@ export function App() {
                 <span className="hidden sm:inline">Install</span>
               </button>
             )}
-
-            <button
-              type="button"
-              onClick={() => setShortcutsOpen(true)}
-              title="Keyboard Shortcuts (?)"
-              className="hidden sm:inline-flex p-2 rounded-xl transition-colors cursor-pointer"
-              style={{
-                backgroundColor: 'var(--surface)',
-                border: '1px solid var(--border)',
-                color: 'var(--text-secondary)',
-              }}
-            >
-              <Keyboard className="w-3.5 h-3.5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              title="Settings (S)"
-              className="p-2 rounded-xl transition-colors cursor-pointer"
-              style={{
-                backgroundColor: 'var(--surface)',
-                border: '1px solid var(--border)',
-                color: 'var(--text-secondary)',
-              }}
-            >
-              <SettingsIcon className="w-4 h-4" />
-            </button>
           </div>
         </header>
 
@@ -1070,11 +1104,7 @@ export function App() {
             }}
           />
           <div
-            className="animate-pop-in relative z-10 w-full max-w-xl rounded-2xl p-5 shadow-2xl space-y-4"
-            style={{
-              backgroundColor: 'var(--surface-elevated)',
-              border: '1px solid var(--border-strong)',
-            }}
+            className="studio-modal animate-pop-in relative z-10 w-full max-w-xl rounded-2xl p-5 space-y-4"
           >
             <div className="flex items-center justify-between gap-3">
               <div>

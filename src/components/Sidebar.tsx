@@ -38,6 +38,8 @@ interface SidebarProps {
   onDeleteSession: (id: string) => void;
   onClearSession: (id: string) => void;
   onSelectSolve: (solve: Solve) => void;
+  onQuickPenalty: (solveId: string, penalty: '+2' | 'DNF') => void;
+  onQuickDeleteSolve: (solveId: string) => void;
   onInspectAverage: (req: AverageInspectRequest) => void;
   onOpenAnalytics: () => void;
   onCopySummary: () => void;
@@ -72,24 +74,30 @@ function MiniSparkline({ solves }: { solves: Solve[] }) {
   if (!pts) return null;
 
   return (
-    <svg viewBox="0 0 220 30" className="w-full h-7 mt-2 overflow-visible" aria-hidden="true">
-      <defs>
-        <linearGradient id="sparkFill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.28" />
-          <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d={pts.area} fill="url(#sparkFill)" />
-      <path
-        d={pts.line}
-        fill="none"
-        stroke="var(--accent)"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx={pts.lx} cy={pts.ly} r="2.6" fill="var(--accent)" />
-    </svg>
+    <div className="mt-2.5 pt-2" style={{ borderTop: '1px solid var(--border)' }}>
+      <div className="flex items-center justify-between text-[10px] mb-1" style={{ color: 'var(--text-muted)' }}>
+        <span className="font-semibold uppercase tracking-wider">Recent Trend</span>
+        <span className="font-mono-timer">Last {Math.min(24, solves.length)}</span>
+      </div>
+      <svg viewBox="0 0 220 30" className="w-full h-7 overflow-visible" aria-hidden="true">
+        <defs>
+          <linearGradient id="sparkFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.32" />
+            <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path d={pts.area} fill="url(#sparkFill)" />
+        <path
+          d={pts.line}
+          fill="none"
+          stroke="var(--accent)"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <circle cx={pts.lx} cy={pts.ly} r="2.8" fill="var(--accent)" />
+      </svg>
+    </div>
   );
 }
 
@@ -108,6 +116,8 @@ export function Sidebar({
   onDeleteSession,
   onClearSession,
   onSelectSolve,
+  onQuickPenalty,
+  onQuickDeleteSolve,
   onInspectAverage,
   onOpenAnalytics,
   onCopySummary,
@@ -566,51 +576,120 @@ export function Sidebar({
           </div>
         ) : (
           <div className="space-y-0.5">
-            {displayedSolves.map(({ solve, index, ao5, isPB }) => (
-              <button
-                key={solve.id}
-                type="button"
-                onClick={() => onSelectSolve(solve)}
-                className="w-full grid grid-cols-[2.25rem_1fr_3.5rem] items-center px-2.5 py-1.5 rounded-xl text-left transition-colors cursor-pointer group hover:bg-white/[0.04]"
-                style={{
-                  backgroundColor: isPB ? 'var(--accent-soft)' : undefined,
-                }}
-              >
-                <span className="font-mono-timer text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                  #{index + 1}
-                </span>
+            {displayedSolves.map(({ solve, index, ao5, isPB }) => {
+              const eff = getEffectiveTime(solve);
+              const paceColor =
+                solve.penalty === 'DNF'
+                  ? 'var(--danger)'
+                  : stats.mean !== null && Number.isFinite(eff)
+                    ? eff <= stats.mean * 0.94
+                      ? 'var(--ready)'
+                      : eff >= stats.mean * 1.12
+                        ? 'var(--warn)'
+                        : 'var(--text-muted)'
+                    : 'var(--text-muted)';
 
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span
-                    className="font-mono-timer text-sm font-semibold truncate"
-                    style={{
-                      color:
-                        solve.penalty === 'DNF'
-                          ? 'var(--danger)'
-                          : solve.penalty === '+2'
-                            ? 'var(--warn)'
-                            : 'var(--text)',
-                    }}
-                  >
-                    {formatSolveTime(solve, settings.decimals)}
-                  </span>
-                  {isPB && <Sparkles className="w-3 h-3 shrink-0" style={{ color: '#fbbf24' }} />}
-                  {solve.comment && (
-                    <MessageSquare
-                      className="w-3 h-3 shrink-0 opacity-75"
-                      style={{ color: 'var(--accent)' }}
-                    />
-                  )}
-                </div>
-
-                <span
-                  className="text-right font-mono-timer text-[11px]"
-                  style={{ color: 'var(--text-muted)' }}
+              return (
+                <div
+                  key={solve.id}
+                  onClick={() => onSelectSolve(solve)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onSelectSolve(solve);
+                    }
+                  }}
+                  className="row-hover group relative w-full grid grid-cols-[2.5rem_1fr_3.6rem] items-center px-2.5 py-1.5 rounded-xl text-left transition-colors cursor-pointer"
+                  style={{
+                    backgroundColor: isPB ? 'var(--accent-soft)' : undefined,
+                  }}
                 >
-                  {ao5 !== null ? formatTime(ao5, settings.decimals) : '—'}
-                </span>
-              </button>
-            ))}
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className="w-1.5 h-1.5 rounded-full shrink-0 opacity-75"
+                      style={{ backgroundColor: paceColor }}
+                    />
+                    <span className="font-mono-timer text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                      {index + 1}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span
+                      className="font-mono-timer text-sm font-semibold truncate"
+                      style={{
+                        color:
+                          solve.penalty === 'DNF'
+                            ? 'var(--danger)'
+                            : solve.penalty === '+2'
+                              ? 'var(--warn)'
+                              : 'var(--text)',
+                      }}
+                    >
+                      {formatSolveTime(solve, settings.decimals)}
+                    </span>
+                    {isPB && <Sparkles className="w-3 h-3 shrink-0" style={{ color: '#fbbf24' }} />}
+                    {solve.comment && (
+                      <MessageSquare
+                        className="w-3 h-3 shrink-0 opacity-75"
+                        style={{ color: 'var(--accent)' }}
+                      />
+                    )}
+                  </div>
+
+                  {/* Ao5 shown normally; inline quick +2 / DNF / Delete actions fade in on hover */}
+                  <span
+                    className="text-right font-mono-timer text-[11px] group-hover:opacity-0 transition-opacity"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    {ao5 !== null ? formatTime(ao5, settings.decimals) : '—'}
+                  </span>
+
+                  <div
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 hidden sm:flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity px-1 py-0.5 rounded-lg"
+                    style={{
+                      backgroundColor: 'var(--surface-elevated)',
+                      border: '1px solid var(--border)',
+                    }}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onQuickPenalty(solve.id, '+2')}
+                      title="Toggle +2"
+                      className="px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer"
+                      style={{
+                        color: solve.penalty === '+2' ? 'var(--warn)' : 'var(--text-secondary)',
+                      }}
+                    >
+                      +2
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onQuickPenalty(solve.id, 'DNF')}
+                      title="Toggle DNF"
+                      className="px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer"
+                      style={{
+                        color: solve.penalty === 'DNF' ? 'var(--danger)' : 'var(--text-secondary)',
+                      }}
+                    >
+                      DNF
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onQuickDeleteSolve(solve.id)}
+                      title="Delete solve"
+                      className="p-0.5 rounded cursor-pointer opacity-75 hover:opacity-100"
+                      style={{ color: 'var(--danger)' }}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

@@ -48,6 +48,31 @@ function rotatePoint([x, y, z]: Vec3, yaw: number, pitch: number): Vec3 {
   return [x1, y2, z2];
 }
 
+function buildRoundedQuadPath(
+  pts: [number, number][],
+  cornerFrac = 0.17
+): string {
+  // Creates a smooth rounded-corner quad SVG path from 4 projected 2D points
+  const segments: string[] = [];
+  for (let i = 0; i < 4; i++) {
+    const prev = pts[(i + 3) % 4];
+    const curr = pts[i];
+    const next = pts[(i + 1) % 4];
+    const sx = curr[0] + (prev[0] - curr[0]) * cornerFrac;
+    const sy = curr[1] + (prev[1] - curr[1]) * cornerFrac;
+    const ex = curr[0] + (next[0] - curr[0]) * cornerFrac;
+    const ey = curr[1] + (next[1] - curr[1]) * cornerFrac;
+    if (i === 0) {
+      segments.push(`M ${sx.toFixed(1)} ${sy.toFixed(1)}`);
+    } else {
+      segments.push(`L ${sx.toFixed(1)} ${sy.toFixed(1)}`);
+    }
+    segments.push(`Q ${curr[0].toFixed(1)} ${curr[1].toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`);
+  }
+  segments.push('Z');
+  return segments.join(' ');
+}
+
 function shadeHex(hex: string, factor: number): string {
   const clean = hex.replace('#', '');
   const r = Math.min(255, Math.max(0, Math.round(Number.parseInt(clean.slice(0, 2), 16) * factor)));
@@ -127,14 +152,14 @@ export function Cube3DView({
         basis.n[2] * (1 + lift) + basis.u[2] * a + basis.v[2] * b,
       ];
 
-      // Black plastic housing quad
-      const hCorners = [
+      // Matte dark magnetic cube housing with smooth bevelled corners
+      const hCorners: [number, number][] = [
         project(makeCorner(-1, -1)),
         project(makeCorner(1, -1)),
         project(makeCorner(1, 1)),
         project(makeCorner(-1, 1)),
-      ];
-      const housingPts = hCorners.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(' ');
+      ].map(([px, py]) => [px, py]);
+      const housingPts = buildRoundedQuadPath(hCorners, 0.08);
 
       const stickers: { key: string; pts: string; fill: string }[] = [];
       const grid = cubeState.faces[faceId];
@@ -145,14 +170,22 @@ export function Cube3DView({
           const v0 = -1 + r * step + inset;
           const v1 = -1 + (r + 1) * step - inset;
 
-          const p0 = project(makeCorner(u0, v0, 0.008));
-          const p1 = project(makeCorner(u1, v0, 0.008));
-          const p2 = project(makeCorner(u1, v1, 0.008));
-          const p3 = project(makeCorner(u0, v1, 0.008));
+          const p0 = project(makeCorner(u0, v0, 0.01));
+          const p1 = project(makeCorner(u1, v0, 0.01));
+          const p2 = project(makeCorner(u1, v1, 0.01));
+          const p3 = project(makeCorner(u0, v1, 0.01));
 
           stickers.push({
             key: `${r}-${c}`,
-            pts: `${p0[0].toFixed(1)},${p0[1].toFixed(1)} ${p1[0].toFixed(1)},${p1[1].toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)} ${p3[0].toFixed(1)},${p3[1].toFixed(1)}`,
+            pts: buildRoundedQuadPath(
+              [
+                [p0[0], p0[1]],
+                [p1[0], p1[1]],
+                [p2[0], p2[1]],
+                [p3[0], p3[1]],
+              ],
+              n >= 6 ? 0.14 : 0.2
+            ),
             fill: shadeHex(WCA_COLORS[grid[r][c]], shadeFactor),
           });
         }
@@ -211,26 +244,32 @@ export function Cube3DView({
         }}
         aria-label={`Interactive 3D ${cubeState.size}x${cubeState.size} cube`}
       >
-        {/* Soft floor contact shadow */}
-        <ellipse cx={cx} cy={viewSize - 16} rx={58} ry={10} fill="rgba(0,0,0,0.32)" />
+        <defs>
+          <radialGradient id="cubeFloorShadow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="rgba(0,0,0,0.42)" />
+            <stop offset="100%" stopColor="rgba(0,0,0,0)" />
+          </radialGradient>
+        </defs>
+
+        {/* Soft diffused floor contact shadow */}
+        <ellipse cx={cx} cy={viewSize - 14} rx={68} ry={14} fill="url(#cubeFloorShadow)" />
 
         {renderedFaces.map((face) => (
           <g key={face.faceId}>
-            <polygon
-              points={face.housingPts}
-              fill="#0d1017"
-              stroke="#080a0f"
-              strokeWidth={2.5}
+            <path
+              d={face.housingPts}
+              fill="#0c0f16"
+              stroke="#07090e"
+              strokeWidth={3}
               strokeLinejoin="round"
             />
             {face.stickers.map((s) => (
-              <polygon
+              <path
                 key={s.key}
-                points={s.pts}
+                d={s.pts}
                 fill={s.fill}
-                stroke={s.fill}
-                strokeWidth={1.6}
-                strokeLinejoin="round"
+                stroke="rgba(255,255,255,0.12)"
+                strokeWidth={0.5}
               />
             ))}
           </g>

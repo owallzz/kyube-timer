@@ -264,11 +264,7 @@ export function CommandPalette({
     <div className="fixed inset-0 z-[60] flex items-start justify-center pt-[12vh] p-4">
       <div className="fixed inset-0 bg-black/70 backdrop-blur-xs" onClick={onClose} />
       <div
-        className="animate-pop-in relative z-10 w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden"
-        style={{
-          backgroundColor: 'var(--surface-elevated)',
-          border: '1px solid var(--border-strong)',
-        }}
+        className="studio-modal animate-pop-in relative z-10 w-full max-w-lg rounded-2xl overflow-hidden"
       >
         <div
           className="flex items-center gap-2.5 px-4 py-3"

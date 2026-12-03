@@ -163,6 +163,21 @@ export function AnalyticsModal({
   const ao5Path = buildPath((p) => p.ao5);
   const ao12Path = buildPath((p) => p.ao12);
 
+  // Translucent area fill beneath Ao5 curve (or single line if <5 solves)
+  const areaFillPath = (() => {
+    const validPts = chartData
+      .map((p, idx) => ({ idx, val: p.ao5 ?? p.time }))
+      .filter((x): x is { idx: number; val: number } => x.val !== null);
+    if (validPts.length < 2) return '';
+    const lineSegs = validPts
+      .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${xOf(pt.idx).toFixed(1)} ${yOf(pt.val).toFixed(1)}`)
+      .join(' ');
+    const firstX = xOf(validPts[0].idx).toFixed(1);
+    const lastX = xOf(validPts[validPts.length - 1].idx).toFixed(1);
+    const baseY = (padT + plotH).toFixed(1);
+    return `${lineSegs} L ${lastX} ${baseY} L ${firstX} ${baseY} Z`;
+  })();
+
   const yTicks = [0, 0.25, 0.5, 0.75, 1].map((t) => minY + (maxY - minY) * t);
   const hoveredPoint = hoveredIdx !== null ? chartData[hoveredIdx] : null;
   const maxHistCount = histogram.reduce((m, b) => Math.max(m, b.count), 1);
@@ -173,11 +188,7 @@ export function AnalyticsModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5">
       <div className="fixed inset-0 bg-black/70 backdrop-blur-xs" onClick={onClose} />
       <div
-        className="animate-pop-in relative z-10 w-full max-w-4xl max-h-[90vh] flex flex-col rounded-2xl shadow-2xl overflow-hidden"
-        style={{
-          backgroundColor: 'var(--surface-elevated)',
-          border: '1px solid var(--border-strong)',
-        }}
+        className="studio-modal animate-pop-in relative z-10 w-full max-w-4xl max-h-[90vh] flex flex-col rounded-2xl overflow-hidden"
       >
         {/* Header */}
         <div
@@ -348,6 +359,13 @@ export function AnalyticsModal({
                   className="w-full h-auto overflow-visible select-none"
                   onMouseLeave={() => setHoveredIdx(null)}
                 >
+                  <defs>
+                    <linearGradient id="chartAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.22" />
+                      <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
+                    </linearGradient>
+                  </defs>
+                  {areaFillPath && <path d={areaFillPath} fill="url(#chartAreaGrad)" />}
                   {/* Horizontal gridlines */}
                   {yTicks.map((val, i) => {
                     const y = yOf(val);

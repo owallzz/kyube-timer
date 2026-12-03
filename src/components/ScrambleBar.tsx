@@ -133,11 +133,7 @@ export function ScrambleBar({
 
           {pickerOpen && (
             <div
-              className="animate-pop-in absolute left-1/2 -translate-x-1/2 mt-2 w-72 sm:w-80 max-h-[70vh] overflow-y-auto rounded-2xl p-2 shadow-2xl z-50"
-              style={{
-                backgroundColor: 'var(--surface-elevated)',
-                border: '1px solid var(--border-strong)',
-              }}
+              className="studio-modal animate-pop-in absolute left-1/2 -translate-x-1/2 mt-2 w-72 sm:w-80 max-h-[70vh] overflow-y-auto rounded-2xl p-2 z-50"
             >
               {CATEGORIES.map((cat) => (
                 <div key={cat} className="mb-2 last:mb-0">
@@ -158,7 +154,7 @@ export function ScrambleBar({
                             onSelectPuzzle(p.id);
                             setPickerOpen(false);
                           }}
-                          className="text-left px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer flex items-center justify-between"
+                          className="row-hover text-left px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer flex items-center justify-between"
                           style={{
                             backgroundColor: active ? 'var(--accent-soft)' : 'transparent',
                             color: active ? 'var(--accent)' : 'var(--text)',
@@ -331,7 +327,7 @@ export function ScrambleBar({
                 key={`${idx}-${tok}`}
                 type="button"
                 onClick={() => onSelectStepIndex(isSelected ? null : idx)}
-                className="px-1 rounded-md transition-all cursor-pointer hover:bg-white/[0.07]"
+                className="row-hover px-1.5 py-0.5 rounded-lg transition-all cursor-pointer"
                 style={{
                   color: isSelected
                     ? 'var(--accent)'

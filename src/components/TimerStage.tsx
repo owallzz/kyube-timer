@@ -631,18 +631,51 @@ export function TimerStage({
       onPointerCancel={onPointerCancel}
       className="relative flex-1 flex flex-col items-center justify-between w-full px-4 pb-5 pt-2 no-touch-select overflow-hidden"
     >
-      {/* Subtle radial ambient glow behind timer */}
+      {/* Subtle precision engineering dot-grid canvas */}
       <div
-        className="pointer-events-none absolute inset-0 transition-opacity duration-500"
+        className={`pointer-events-none absolute inset-0 stage-grid-bg transition-opacity duration-500 ${
+          phase === 'running' ? 'opacity-20' : 'opacity-100'
+        }`}
+      />
+
+      {/* Dynamic ambient aura behind timer */}
+      <div
+        className="pointer-events-none absolute inset-0 transition-all duration-300"
         style={{
           background:
             phase === 'ready'
-              ? 'radial-gradient(circle at 50% 45%, rgba(16,185,129,0.16), transparent 58%)'
+              ? 'radial-gradient(circle at 50% 45%, rgba(16,185,129,0.20), transparent 56%)'
               : phase === 'holding'
-                ? 'radial-gradient(circle at 50% 45%, rgba(245,158,11,0.13), transparent 55%)'
+                ? 'radial-gradient(circle at 50% 45%, rgba(245,158,11,0.16), transparent 54%)'
                 : phase === 'inspecting'
-                  ? 'radial-gradient(circle at 50% 45%, rgba(251,191,36,0.10), transparent 55%)'
+                  ? 'radial-gradient(circle at 50% 45%, rgba(251,191,36,0.12), transparent 54%)'
                   : 'radial-gradient(circle at 50% 45%, var(--timer-glow), transparent 58%)',
+        }}
+      />
+
+      {/* Subtle tactile arming halo ring */}
+      <div
+        className="pointer-events-none absolute left-1/2 top-[46%] -translate-x-1/2 -translate-y-1/2 w-[280px] h-[280px] sm:w-[420px] sm:h-[420px] rounded-full transition-all duration-300"
+        style={{
+          border:
+            phase === 'ready'
+              ? '1.5px solid var(--ready)'
+              : phase === 'holding'
+                ? '1.5px solid var(--holding)'
+                : '1px solid transparent',
+          opacity: phase === 'ready' ? 0.35 : phase === 'holding' ? 0.22 : 0,
+          transform:
+            phase === 'ready'
+              ? 'scale(1.02)'
+              : phase === 'holding'
+                ? 'scale(0.95)'
+                : 'scale(0.88)',
+          boxShadow:
+            phase === 'ready'
+              ? '0 0 60px var(--ready-glow), inset 0 0 40px var(--ready-glow)'
+              : phase === 'holding'
+                ? '0 0 40px var(--holding-glow)'
+                : 'none',
         }}
       />
 
@@ -765,8 +798,16 @@ export function TimerStage({
           <div className="flex flex-col items-center">
             <div
               ref={displayRef}
-              className={`font-mono-timer font-bold leading-none tracking-tight select-none transition-colors duration-100 ${scaleClass}`}
-              style={{ color: timerColor }}
+              className={`font-mono-timer font-bold leading-none tracking-[-0.045em] select-none transition-all duration-150 ${scaleClass}`}
+              style={{
+                color: timerColor,
+                textShadow:
+                  phase === 'ready'
+                    ? '0 0 36px var(--ready-glow)'
+                    : phase === 'holding'
+                      ? '0 0 28px var(--holding-glow)'
+                      : 'none',
+              }}
             >
               {phase === 'running' ? formatTime(0, settings.decimals) : staticDisplayText}
             </div>
@@ -832,11 +873,7 @@ export function TimerStage({
           {lastSolve ? (
             <div
               data-interactive="true"
-              className="inline-flex items-center gap-1 p-1 rounded-full shadow-sm"
-              style={{
-                backgroundColor: 'var(--surface)',
-                border: '1px solid var(--border)',
-              }}
+              className="studio-card inline-flex items-center gap-1 p-1 rounded-full"
             >
               <button
                 type="button"
@@ -985,12 +1022,7 @@ export function TimerStage({
         {settings.showQuickStats ? (
           <div
             data-interactive="true"
-            className="flex flex-wrap items-center justify-center sm:justify-start gap-2 sm:gap-3 px-4 py-2.5 rounded-2xl"
-            style={{
-              backgroundColor: 'var(--surface)',
-              border: '1px solid var(--border)',
-              boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.04)',
-            }}
+            className="studio-card flex flex-wrap items-center justify-center sm:justify-start gap-2.5 sm:gap-3.5 px-4 py-2.5 rounded-2xl"
           >
             <QuickStatPill
               label="Ao5"
@@ -1065,12 +1097,7 @@ export function TimerStage({
 
           {settings.showScramblePreview && (
             <div
-              className="group relative rounded-2xl p-2 transition-all"
-              style={{
-                backgroundColor: 'var(--surface)',
-                border: '1px solid var(--border)',
-                boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.04)',
-              }}
+              className="studio-card group relative rounded-2xl p-2 transition-all hover:scale-[1.02]"
             >
               <div onClick={onExpandPreview} className="cursor-pointer" title="Click to inspect & rotate scramble">
                 <ScramblePreview
@@ -1160,7 +1187,7 @@ function QuickStatPill({
         type="button"
         onClick={onClick}
         title={`Inspect ${label} solves & export PNG card`}
-        className="flex flex-col min-w-[66px] text-left rounded-lg px-1.5 py-0.5 -mx-1.5 -my-0.5 transition-colors hover:bg-white/[0.05] cursor-pointer"
+        className="row-hover flex flex-col min-w-[68px] text-left rounded-lg px-2 py-0.5 -mx-1.5 -my-0.5 transition-colors cursor-pointer"
       >
         {inner}
       </button>
