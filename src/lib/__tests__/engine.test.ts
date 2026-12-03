@@ -1,0 +1,194 @@
+import { describe, expect, test } from 'bun:test';
+import { createSolvedCube, simulateCubeScramble, simulateClockScramble, simulatePyraminxScramble } from '../cubeState';
+import { PUZZLES, generateScramble } from '../scrambler';
+import { calculateSessionStats, computeTrimmedAverage, detectNewPBs } from '../stats';
+import { formatSolveTime, formatTime, parseManualTime } from '../format';
+import { exportBackupJSON, parseImportedJSON, DEFAULT_SETTINGS } from '../storage';
+import type { Session, Solve } from '../../types';
+
+function isCubeSolved(size: number, moves: string): boolean {
+  const solved = createSolvedCube(size);
+  const actual = simulateCubeScramble(size, moves);
+  return JSON.stringify(actual.faces) === JSON.stringify(solved.faces);
+}
+
+describe('N×N×N Cube State Simulator', () => {
+  test('every face turn has order 4 on 3x3', () => {
+    for (const face of ['U', 'D', 'R', 'L', 'F', 'B']) {
+      expect(isCubeSolved(3, `${face} ${face} ${face} ${face}`)).toBe(true);
+      expect(isCubeSolved(3, `${face} ${face}'`)).toBe(true);
+      expect(isCubeSolved(3, `${face}2 ${face}2`)).toBe(true);
+    }
+  });
+
+  test('sexy move (R U R\' U\')^6 is identity on 3x3', () => {
+    const seq = Array(6).fill("R U R' U'").join(' ');
+    expect(isCubeSolved(3, seq)).toBe(true);
+  });
+
+  test('T-Perm applied twice is identity on 3x3', () => {
+    const tPerm = "R U R' U' R' F R2 U' R' U' R U R' F'";
+    expect(isCubeSolved(3, tPerm)).toBe(false);
+    expect(isCubeSolved(3, `${tPerm} ${tPerm}`)).toBe(true);
+  });
+
+  test('H-Perm (slice M moves) applied twice is identity on 3x3', () => {
+    const hPerm = 'M2 U M2 U2 M2 U M2';
+    expect(isCubeSolved(3, hPerm)).toBe(false);
+    expect(isCubeSolved(3, `${hPerm} ${hPerm}`)).toBe(true);
+  });
+
+  test('wide moves on 4x4, 5x5, 7x7 invert cleanly', () => {
+    expect(isCubeSolved(4, "Rw Uw Fw Fw' Uw' Rw'")).toBe(true);
+    expect(isCubeSolved(5, "Rw Lw' Dw2 Uw Fw Bw' Bw Fw' Uw' Dw2 Lw Rw'")).toBe(true);
+    expect(isCubeSolved(7, "3Rw 3Uw 3Fw 3Fw' 3Uw' 3Rw'")).toBe(true);
+  });
+
+  test('Clock and Pyraminx simulators run cleanly', () => {
+    const clock = simulateClockScramble('UR2+ DR1- DL0+ UL3+ U4+ R2- D1+ L3- ALL2+ y2 U1+ R2+ D3- L4+ ALL0+');
+    expect(clock.front).toHaveLength(9);
+    expect(clock.back).toHaveLength(9);
+
+    const pyra = simulatePyraminxScramble("U L' R B u r'");
+    expect(pyra.faces).toHaveLength(4);
+    expect(pyra.faces[0]).toHaveLength(9);
+  });
+});
+
+describe('WCA Scramble Generator', () => {
+  test('generates non-empty scrambles for every registered puzzle', () => {
+    for (const meta of PUZZLES) {
+      const scr = generateScramble(meta.id);
+      expect(scr.length).toBeGreaterThan(5);
+    }
+  });
+
+  test('3x3 scrambles never repeat consecutive faces', () => {
+    for (let trial = 0; trial < 30; trial++) {
+      const moves = generateScramble('333').split(' ');
+      expect(moves.length).toBe(21);
+      for (let i = 1; i < moves.length; i++) {
+        expect(moves[i][0]).not.toBe(moves[i - 1][0]);
+      }
+    }
+  });
+
+  test('Square-1 scramble produces valid slice notation', () => {
+    const scr = generateScramble('sq1');
+    expect(scr).toContain('/');
+    expect(scr).toMatch(/\(-?\d+,-?\d+\)/);
+  });
+});
+
+describe('WCA Statistics Engine', () => {
+  const makeSolve = (ms: number, penalty: Solve['penalty'] = 'OK', idx = 0): Solve => ({
+    id: `s_${idx}`,
+    time: ms,
+    penalty,
+    scramble: 'R U R\' U\'',
+    puzzle: '333',
+    timestamp: Date.now() + idx * 1000,
+  });
+
+  test('Ao5 trims best and worst accurately', () => {
+    // 10s, 12s, 13s, 14s, 20s -> drops 10s & 20s -> mean(12, 13, 14) = 13000ms
+    expect(computeTrimmedAverage([10000, 12000, 13000, 14000, 20000], 1)).toBe(13000);
+  });
+
+  test('Ao5 handles 1 DNF cleanly and returns DNF on 2 DNFs', () => {
+    // 1 DNF is dropped as worst: drops 10000 & Inf -> mean(12000, 13000, 14000) = 13000
+    expect(computeTrimmedAverage([10000, 12000, 13000, 14000, Infinity], 1)).toBe(13000);
+    // 2 DNFs => Infinity (DNF)
+    expect(computeTrimmedAverage([10000, 12000, 13000, Infinity, Infinity], 1)).toBe(Infinity);
+  });
+
+  test('session stats compute +2, BPA, WPA, and PB detection', () => {
+    const solves = [
+      makeSolve(12000, 'OK', 0),
+      makeSolve(11000, '+2', 1), // effective 13000
+      makeSolve(10500, 'OK', 2),
+      makeSolve(11500, 'OK', 3),
+    ];
+    const stats4 = calculateSessionStats(solves);
+    expect(stats4.count).toBe(4);
+    expect(stats4.single.best).toBe(10500);
+    expect(stats4.bpa5).toBe(Math.round((10500 + 11500 + 12000) / 3)); // 11333
+    expect(stats4.wpa5).toBe(Math.round((11500 + 12000 + 13000) / 3)); // 12167
+
+    const solves5 = [...solves, makeSolve(9800, 'OK', 4)];
+    const stats5 = calculateSessionStats(solves5);
+    const pb = detectNewPBs(stats4, stats5, 2);
+    expect(pb).not.toBeNull();
+    expect(pb!.types).toContain('Single');
+    expect(pb!.types).toContain('Ao5');
+  });
+});
+
+describe('Formatting & Manual Entry Parser', () => {
+  test('formats milliseconds properly', () => {
+    expect(formatTime(8439, 2)).toBe('8.43');
+    expect(formatTime(8439, 3)).toBe('8.439');
+    expect(formatTime(64219, 2)).toBe('1:04.21');
+    expect(formatTime(Infinity, 2)).toBe('DNF');
+    expect(formatSolveTime({ time: 10000, penalty: '+2' }, 2)).toBe('12.00+');
+  });
+
+  test('parses Stackmat shorthand & decimal manual entries', () => {
+    expect(parseManualTime('1234')).toEqual({ time: 12340, penalty: 'OK' });
+    expect(parseManualTime('10542')).toEqual({ time: 65420, penalty: 'OK' });
+    expect(parseManualTime('1:05.42')).toEqual({ time: 65420, penalty: 'OK' });
+    expect(parseManualTime('12.34+')).toEqual({ time: 12340, penalty: '+2' });
+    expect(parseManualTime('dnf')).toEqual({ time: 0, penalty: 'DNF' });
+  });
+});
+
+describe('Storage & csTimer Import', () => {
+  test('round-trips Kyube JSON backup', () => {
+    const sessions: Session[] = [
+      {
+        id: 'sess_1',
+        name: '3x3 Main',
+        puzzle: '333',
+        createdAt: 1700000000000,
+        solves: [
+          {
+            id: 'sol_1',
+            time: 10420,
+            penalty: 'OK',
+            scramble: "R U R' U'",
+            puzzle: '333',
+            timestamp: 1700000001000,
+            comment: 'PLL skip',
+          },
+        ],
+      },
+    ];
+    const json = exportBackupJSON(sessions, DEFAULT_SETTINGS);
+    const parsed = parseImportedJSON(json);
+    expect(parsed).not.toBeNull();
+    expect(parsed!.source).toBe('kyube');
+    expect(parsed!.sessions[0].solves[0].comment).toBe('PLL skip');
+  });
+
+  test('imports csTimer export format cleanly', () => {
+    const csExport = JSON.stringify({
+      session1: [
+        [[0, 9840], "R U R' U'", 'nice cross', 1700000000],
+        [[2000, 11200], "F R U R' U' F'", '', 1700000010],
+        [[-1, 15000], "U2 R2 F2", 'pop', 1700000020],
+      ],
+      properties: {
+        sessionData: JSON.stringify({
+          '1': { name: 'My 3x3', opt: { scrType: '333' } },
+        }),
+      },
+    });
+    const parsed = parseImportedJSON(csExport);
+    expect(parsed).not.toBeNull();
+    expect(parsed!.source).toBe('cstimer');
+    expect(parsed!.sessions[0].name).toBe('My 3x3');
+    expect(parsed!.sessions[0].solves).toHaveLength(3);
+    expect(parsed!.sessions[0].solves[1].penalty).toBe('+2');
+    expect(parsed!.sessions[0].solves[2].penalty).toBe('DNF');
+  });
+});

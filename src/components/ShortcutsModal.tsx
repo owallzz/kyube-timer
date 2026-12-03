@@ -1,0 +1,91 @@
+import { useEffect } from 'react';
+import { Keyboard, X } from 'lucide-react';
+
+interface ShortcutsModalProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+const SHORTCUTS: [string, string][] = [
+  ['Space', 'Hold to arm timer, release to start; any key stops'],
+  ['Esc', 'Cancel inspection / discard running solve / close modal'],
+  ['Alt + 2', 'Toggle +2 penalty on last solve'],
+  ['Alt + D', 'Toggle DNF penalty on last solve'],
+  ['Alt + Z', 'Delete last solve (with Undo toast)'],
+  ['Alt + →', 'Generate next scramble'],
+  ['Alt + ←', 'Return to previous scramble'],
+  ['M', 'Toggle between Timer and Manual time entry'],
+  ['A', 'Open Analytics & Charts'],
+  ['T', 'Open Training Toolkit (Algorithms & Metronome)'],
+  ['S', 'Open Settings'],
+  ['?', 'Show this keyboard shortcuts guide'],
+];
+
+export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="fixed inset-0 bg-black/65 backdrop-blur-xs" onClick={onClose} />
+      <div
+        className="animate-pop-in relative z-10 w-full max-w-md rounded-2xl shadow-2xl overflow-hidden"
+        style={{
+          backgroundColor: 'var(--surface-elevated)',
+          border: '1px solid var(--border-strong)',
+        }}
+      >
+        <div
+          className="px-5 py-4 flex items-center justify-between"
+          style={{ borderBottom: '1px solid var(--border)' }}
+        >
+          <div className="flex items-center gap-2">
+            <Keyboard className="w-4 h-4" style={{ color: 'var(--accent)' }} />
+            <h2 className="text-sm font-bold" style={{ color: 'var(--text)' }}>
+              Keyboard Shortcuts
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-xl cursor-pointer"
+            style={{ backgroundColor: 'var(--surface)', color: 'var(--text-secondary)' }}
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-4 space-y-2 max-h-[70vh] overflow-y-auto">
+          {SHORTCUTS.map(([keys, desc]) => (
+            <div
+              key={keys}
+              className="flex items-center justify-between gap-4 py-1.5 px-2 rounded-xl"
+            >
+              <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                {desc}
+              </span>
+              <kbd
+                className="font-mono-timer text-[11px] font-bold px-2 py-1 rounded-lg shrink-0"
+                style={{
+                  backgroundColor: 'var(--surface)',
+                  border: '1px solid var(--border-strong)',
+                  color: 'var(--text)',
+                }}
+              >
+                {keys}
+              </kbd>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
