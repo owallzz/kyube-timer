@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Award,
@@ -13,6 +13,7 @@ import {
   Download,
   History,
   Keyboard,
+  Orbit,
   PanelLeft,
   Pause,
   Play,
@@ -55,18 +56,36 @@ import { ScramblePreview } from './components/ScramblePreview';
 import { SolveDetailModal } from './components/SolveDetailModal';
 import { AverageDetailModal } from './components/AverageDetailModal';
 import { CompetitionBar } from './components/CompetitionBar';
-import { VirtualCubeModal } from './components/VirtualCubeModal';
-import { SmartCubeModal } from './components/SmartCubeModal';
-import { BattleModal } from './components/BattleModal';
-import { RecordsModal } from './components/RecordsModal';
-import { ScrambleQueueModal } from './components/ScrambleQueueModal';
 import { CommandPalette } from './components/CommandPalette';
 import { ConfettiOverlay } from './components/ConfettiOverlay';
-import { AnalyticsModal } from './components/AnalyticsModal';
-import { SettingsModal } from './components/SettingsModal';
-import { ToolsModal } from './components/ToolsModal';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { ToastContainer } from './components/Toast';
+
+// Lazy-loaded feature studios for lightning-fast initial PWA cold start (still 100% Workbox precached offline!)
+const AnalyticsModal = lazy(() =>
+  import('./components/AnalyticsModal').then((m) => ({ default: m.AnalyticsModal }))
+);
+const RecordsModal = lazy(() =>
+  import('./components/RecordsModal').then((m) => ({ default: m.RecordsModal }))
+);
+const SettingsModal = lazy(() =>
+  import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal }))
+);
+const ToolsModal = lazy(() =>
+  import('./components/ToolsModal').then((m) => ({ default: m.ToolsModal }))
+);
+const VirtualCubeModal = lazy(() =>
+  import('./components/VirtualCubeModal').then((m) => ({ default: m.VirtualCubeModal }))
+);
+const SmartCubeModal = lazy(() =>
+  import('./components/SmartCubeModal').then((m) => ({ default: m.SmartCubeModal }))
+);
+const BattleModal = lazy(() =>
+  import('./components/BattleModal').then((m) => ({ default: m.BattleModal }))
+);
+const ScrambleQueueModal = lazy(() =>
+  import('./components/ScrambleQueueModal').then((m) => ({ default: m.ScrambleQueueModal }))
+);
 
 export function App() {
   const [sessions, setSessions] = useState<Session[]>(() => loadSessions());
@@ -102,6 +121,7 @@ export function App() {
   const [previewStep, setPreviewStep] = useState<number | null>(null);
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [previewSpeed, setPreviewSpeed] = useState<0.5 | 1 | 2>(1);
+  const [previewAutoOrbit, setPreviewAutoOrbit] = useState(false);
   const [previewCopied, setPreviewCopied] = useState(false);
 
   // UI & Modal state
@@ -144,6 +164,25 @@ export function App() {
   }, [currentScramble, previewStep, scrambleTokens]);
 
   const stats = useMemo(() => calculateSessionStats(activeSession.solves), [activeSession.solves]);
+
+  // Historical session average segment time per phase for LiveSplit live pace deltas
+  const avgSplitSegments = useMemo(() => {
+    const withSplits = activeSession.solves.filter(
+      (s) => s.penalty !== 'DNF' && s.splits && s.splits.length > 1
+    );
+    if (withSplits.length === 0) return [];
+    const maxPhases = Math.max(...withSplits.map((s) => s.splits!.length));
+    const sums = new Array<number>(maxPhases).fill(0);
+    const counts = new Array<number>(maxPhases).fill(0);
+    for (const s of withSplits) {
+      const sp = s.splits!;
+      for (let i = 0; i < sp.length; i++) {
+        sums[i] += i === 0 ? sp[i] : sp[i] - sp[i - 1];
+        counts[i] += 1;
+      }
+    }
+    return sums.map((sum, i) => (counts[i] > 0 ? Math.round(sum / counts[i]) : 0));
+  }, [activeSession.solves]);
   const lastSolve =
     activeSession.solves.length > 0
       ? activeSession.solves[activeSession.solves.length - 1]
@@ -241,18 +280,32 @@ export function App() {
     return () => window.clearInterval(id);
   }, [previewExpanded, previewPlaying, previewSpeed, scrambleTokens.length]);
 
-  // Close lightbox on Escape
+  // Lightbox keyboard controls (Esc close, Space play/pause, Left/Right step)
   useEffect(() => {
     if (!previewExpanded) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setPreviewExpanded(false);
         setPreviewPlaying(false);
+      } else if (e.code === 'Space' && scrambleTokens.length > 0) {
+        e.preventDefault();
+        setPreviewStep((cur) =>
+          (cur ?? scrambleTokens.length) >= scrambleTokens.length ? 0 : cur
+        );
+        setPreviewPlaying((p) => !p);
+      } else if (e.key === 'ArrowRight' && scrambleTokens.length > 0) {
+        e.preventDefault();
+        setPreviewPlaying(false);
+        setPreviewStep((s) => Math.min(scrambleTokens.length, (s ?? scrambleTokens.length) + 1));
+      } else if (e.key === 'ArrowLeft' && scrambleTokens.length > 0) {
+        e.preventDefault();
+        setPreviewPlaying(false);
+        setPreviewStep((s) => Math.max(0, (s ?? scrambleTokens.length) - 1));
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [previewExpanded]);
+  }, [previewExpanded, scrambleTokens.length]);
 
   // Toast helper
   const pushToast = useCallback((toast: Omit<ToastMessage, 'id'>, durationMs = 3600) => {
@@ -1246,6 +1299,7 @@ export function App() {
           previewScramble={previewScramble}
           settings={settings}
           stats={stats}
+          avgSplitSegments={avgSplitSegments}
           lastSolve={lastSolve}
           modalOpen={anyModalOpen}
           onPhaseChange={setTimerPhase}
@@ -1309,6 +1363,22 @@ export function App() {
                 </p>
               </div>
               <div className="flex items-center gap-1.5">
+                {canUse3D && settings.previewMode === '3d' && (
+                  <button
+                    type="button"
+                    onClick={() => setPreviewAutoOrbit((o) => !o)}
+                    title="Toggle 3D Auto-Orbit Turntable"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer"
+                    style={{
+                      backgroundColor: previewAutoOrbit ? 'var(--accent-soft)' : 'var(--surface)',
+                      color: previewAutoOrbit ? 'var(--accent)' : 'var(--text-secondary)',
+                      border: '1px solid var(--border)',
+                    }}
+                  >
+                    <Orbit className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Orbit</span>
+                  </button>
+                )}
                 {canUse3D && (
                   <div
                     className="inline-flex rounded-xl p-0.5 text-[11px] font-bold"
@@ -1353,6 +1423,7 @@ export function App() {
                 scramble={lightboxScramble}
                 mode={settings.previewMode}
                 colorScheme={settings.colorScheme}
+                autoOrbit3D={previewAutoOrbit}
                 animateDurationMs={previewSpeed === 0.5 ? 420 : previewSpeed === 2 ? 175 : 280}
                 interactive3D
               />
@@ -1530,88 +1601,117 @@ export function App() {
         onSelectSolve={(sol) => setSelectedSolveId(sol.id)}
       />
 
-      <AnalyticsModal
-        open={analyticsOpen}
-        session={activeSession}
-        stats={stats}
-        settings={settings}
-        onClose={() => setAnalyticsOpen(false)}
-        onExportCSV={handleExportCSV}
-      />
+      <Suspense fallback={null}>
+        {analyticsOpen && (
+          <AnalyticsModal
+            open={analyticsOpen}
+            session={activeSession}
+            stats={stats}
+            settings={settings}
+            onClose={() => setAnalyticsOpen(false)}
+            onExportCSV={handleExportCSV}
+            onSelectSolve={(sol) => setSelectedSolveId(sol.id)}
+          />
+        )}
 
-      <RecordsModal
-        open={recordsOpen}
-        sessions={sessions}
-        settings={settings}
-        onClose={() => setRecordsOpen(false)}
-      />
+        {recordsOpen && (
+          <RecordsModal
+            open={recordsOpen}
+            sessions={sessions}
+            settings={settings}
+            onClose={() => setRecordsOpen(false)}
+          />
+        )}
 
-      <ToolsModal
-        open={toolsOpen}
-        currentScramble={currentScramble}
-        settings={settings}
-        stats={stats}
-        metroRunning={metroRunning}
-        metroBpm={metroBpm}
-        onSetMetronome={handleSetMetronome}
-        onClose={() => setToolsOpen(false)}
-        onUpdateSettings={updateSettings}
-        onPracticeAlgorithm={handlePracticeAlgorithm}
-      />
+        {toolsOpen && (
+          <ToolsModal
+            open={toolsOpen}
+            currentScramble={currentScramble}
+            settings={settings}
+            stats={stats}
+            metroRunning={metroRunning}
+            metroBpm={metroBpm}
+            onSetMetronome={handleSetMetronome}
+            onClose={() => setToolsOpen(false)}
+            onUpdateSettings={updateSettings}
+            onPracticeAlgorithm={handlePracticeAlgorithm}
+          />
+        )}
 
-      <VirtualCubeModal
-        open={virtualCubeOpen}
-        settings={settings}
-        onClose={() => setVirtualCubeOpen(false)}
-        onSaveSolve={(timeMs, scr, moves) => {
-          handleCompleteSolve({
-            time: timeMs,
-            penalty: 'OK',
-            scrambleOverride: scr,
-            comment: `Virtual 3D (${moves} HTM)`,
-          });
-          pushToast({ title: 'Virtual 3D solve saved to session!' });
-        }}
-      />
+        {virtualCubeOpen && (
+          <VirtualCubeModal
+            open={virtualCubeOpen}
+            settings={settings}
+            onClose={() => setVirtualCubeOpen(false)}
+            onSaveSolve={(timeMs, scr, moves) => {
+              handleCompleteSolve({
+                time: timeMs,
+                penalty: 'OK',
+                scrambleOverride: scr,
+                comment: `Virtual 3D (${moves} HTM)`,
+              });
+              pushToast({ title: 'Virtual 3D solve saved to session!' });
+            }}
+          />
+        )}
 
-      <SmartCubeModal
-        open={smartCubeOpen}
-        settings={settings}
-        onClose={() => setSmartCubeOpen(false)}
-        onSaveSmartSolve={(payload) => {
-          handleCompleteSolve({
-            time: payload.time,
-            penalty: 'OK',
-            splits: payload.splits,
-            scrambleOverride: payload.scramble,
-            reconstruction: payload.reconstruction,
-            comment: payload.comment,
-          });
-          pushToast({ title: 'Smart Cube solve + reconstruction saved!' });
-        }}
-      />
+        {smartCubeOpen && (
+          <SmartCubeModal
+            open={smartCubeOpen}
+            settings={settings}
+            onClose={() => setSmartCubeOpen(false)}
+            onSaveSmartSolve={(payload) => {
+              handleCompleteSolve({
+                time: payload.time,
+                penalty: 'OK',
+                splits: payload.splits,
+                scrambleOverride: payload.scramble,
+                reconstruction: payload.reconstruction,
+                comment: payload.comment,
+              });
+              pushToast({ title: 'Smart Cube solve + reconstruction saved!' });
+            }}
+          />
+        )}
 
-      <BattleModal
-        open={battleOpen}
-        puzzle={activeSession.puzzle}
-        settings={settings}
-        onClose={() => setBattleOpen(false)}
-        onCelebrateWinner={() => {
-          if (settings.pbConfetti) setConfettiCount((c) => c + 1);
-        }}
-      />
+        {battleOpen && (
+          <BattleModal
+            open={battleOpen}
+            puzzle={activeSession.puzzle}
+            settings={settings}
+            onClose={() => setBattleOpen(false)}
+            onCelebrateWinner={() => {
+              if (settings.pbConfetti) setConfettiCount((c) => c + 1);
+            }}
+          />
+        )}
 
-      <ScrambleQueueModal
-        open={queueOpen}
-        puzzle={activeSession.puzzle}
-        queue={scrambleQueue}
-        onClose={() => setQueueOpen(false)}
-        onLoadQueue={handleLoadScrambleQueue}
-        onClearQueue={() => {
-          setScrambleQueue([]);
-          pushToast({ title: 'Scramble queue cleared' });
-        }}
-      />
+        {queueOpen && (
+          <ScrambleQueueModal
+            open={queueOpen}
+            puzzle={activeSession.puzzle}
+            queue={scrambleQueue}
+            onClose={() => setQueueOpen(false)}
+            onLoadQueue={handleLoadScrambleQueue}
+            onClearQueue={() => {
+              setScrambleQueue([]);
+              pushToast({ title: 'Scramble queue cleared' });
+            }}
+          />
+        )}
+
+        {settingsOpen && (
+          <SettingsModal
+            open={settingsOpen}
+            settings={settings}
+            onClose={() => setSettingsOpen(false)}
+            onUpdateSettings={updateSettings}
+            onExportJSON={handleExportJSON}
+            onExportCSV={handleExportCSV}
+            onImportJSON={handleImportJSON}
+          />
+        )}
+      </Suspense>
 
       <CommandPalette
         open={commandPaletteOpen}
@@ -1634,16 +1734,6 @@ export function App() {
         onToggleCompMode={handleToggleCompMode}
         onNextScramble={handleNextScramble}
         onExportJSON={handleExportJSON}
-      />
-
-      <SettingsModal
-        open={settingsOpen}
-        settings={settings}
-        onClose={() => setSettingsOpen(false)}
-        onUpdateSettings={updateSettings}
-        onExportJSON={handleExportJSON}
-        onExportCSV={handleExportCSV}
-        onImportJSON={handleImportJSON}
       />
 
       <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />

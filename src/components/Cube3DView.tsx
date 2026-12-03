@@ -31,6 +31,8 @@ interface Cube3DViewProps {
   liveAnimation?: LiveMoveAnimation | null;
   colorScheme?: ColorSchemeId;
   interactive?: boolean;
+  /** Gentle continuous 3D turntable rotation */
+  autoOrbit?: boolean;
   /** Duration of animated 3D layer turn in ms (0 = disable animation) */
   animateDurationMs?: number;
   className?: string;
@@ -172,6 +174,7 @@ export function Cube3DView({
   liveAnimation = null,
   colorScheme = 'wca',
   interactive = false,
+  autoOrbit = false,
   animateDurationMs = 240,
   className = '',
   defaultYaw = -0.58,
@@ -292,6 +295,23 @@ export function Cube3DView({
       }
     };
   }, []);
+
+  // Optional smooth cinematic auto-orbit turntable (pauses automatically while user drags)
+  useEffect(() => {
+    if (!autoOrbit) return;
+    let rafId = 0;
+    let last = performance.now();
+    const spin = (now: number) => {
+      const dt = (now - last) / 1000;
+      last = now;
+      if (!dragRef.current.active) {
+        setYaw((y) => y + dt * 0.55);
+      }
+      rafId = window.requestAnimationFrame(spin);
+    };
+    rafId = window.requestAnimationFrame(spin);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [autoOrbit]);
 
   const displayState = activeAnim ? activeAnim.fromState : targetState;
 

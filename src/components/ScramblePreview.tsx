@@ -2,11 +2,13 @@ import { useMemo } from 'react';
 import type { ColorSchemeId, PreviewMode, PuzzleType } from '../types';
 import { getPuzzleMeta } from '../lib/scrambler';
 import {
+  MEGAMINX_COLORS,
   PYRAMINX_COLORS,
   SQ1_PIECES,
   getFaceColors,
   simulateClockScramble,
   simulateCubeScramble,
+  simulateMegaminxScramble,
   simulatePyraminxScramble,
   simulateSkewbScramble,
   simulateSq1Scramble,
@@ -19,6 +21,7 @@ interface ScramblePreviewProps {
   mode?: PreviewMode;
   colorScheme?: ColorSchemeId;
   interactive3D?: boolean;
+  autoOrbit3D?: boolean;
   animateDurationMs?: number;
   className?: string;
   compact?: boolean;
@@ -403,70 +406,106 @@ function Sq1Preview({ scramble }: { scramble: string }) {
 }
 
 function MegaminxPreview({ scramble }: { scramble: string }) {
-  // Deterministic visual schematic of a 12-face dodecahedron star seeded by scramble
-  const colors = [
-    '#f8fafc',
-    '#22c55e',
-    '#ef4444',
-    '#3b82f6',
-    '#facc15',
-    '#a855f7',
-    '#64748b',
-    '#ec4899',
-    '#84cc16',
-    '#f97316',
-    '#06b6d4',
-    '#fde68a',
-  ];
+  // True 12-face x 11-sticker (132 stickers total) Megaminx net renderer!
+  const state = useMemo(() => simulateMegaminxScramble(scramble), [scramble]);
 
-  // Hash scramble to show live color permutation across petals
-  const hash = useMemo(() => {
-    let h = 2166136261;
-    for (let i = 0; i < scramble.length; i++) {
-      h ^= scramble.charCodeAt(i);
-      h = Math.imul(h, 16777619);
-    }
-    return h >>> 0;
-  }, [scramble]);
-
-  const pentagon = (cx: number, cy: number, r: number, rotDeg: number) => {
-    const pts: string[] = [];
-    for (let i = 0; i < 5; i++) {
-      const a = ((rotDeg + i * 72 - 90) * Math.PI) / 180;
-      pts.push(`${(cx + Math.cos(a) * r).toFixed(1)},${(cy + Math.sin(a) * r).toFixed(1)}`);
-    }
-    return pts.join(' ');
+  const pt = (cx: number, cy: number, r: number, deg: number): [number, number] => {
+    const rad = ((deg - 90) * Math.PI) / 180;
+    return [cx + Math.cos(rad) * r, cy + Math.sin(rad) * r];
   };
 
-  const renderStar = (cx: number, cy: number, offset: number) => {
-    const r = 18;
-    const dist = 31;
+  const lerp = (a: [number, number], b: [number, number], t: number): [number, number] => [
+    a[0] + (b[0] - a[0]) * t,
+    a[1] + (b[1] - a[1]) * t,
+  ];
+
+  const fmtPts = (pts: [number, number][]) =>
+    pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+
+  const renderFace = (faceIdx: number, cx: number, cy: number, R: number, rotDeg: number) => {
+    const f = state.faces[faceIdx];
+    const outer = [0, 1, 2, 3, 4].map((i) => pt(cx, cy, R, rotDeg + i * 72));
+    const inner = [0, 1, 2, 3, 4].map((i) => pt(cx, cy, R * 0.44, rotDeg + i * 72));
+
+    const pieces: { key: string; pts: [number, number][]; color: string }[] = [];
+
+    // 5 corners (even indices 0,2,4,6,8) & 5 edges (odd indices 1,3,5,7,9)
+    for (let i = 0; i < 5; i++) {
+      const next = (i + 1) % 5;
+      const prev = (i + 4) % 5;
+
+      const oCurr = outer[i];
+      const oPrevMid = lerp(outer[prev], oCurr, 0.64);
+      const oNextMid = lerp(oCurr, outer[next], 0.36);
+      const iCurr = inner[i];
+
+      // Corner kite at vertex i
+      pieces.push({
+        key: `c${i}`,
+        pts: [oCurr, oNextMid, iCurr, oPrevMid],
+        color: MEGAMINX_COLORS[f[i * 2]],
+      });
+
+      // Edge trapezoid between vertex i and next
+      const eStart = lerp(outer[i], outer[next], 0.36);
+      const eEnd = lerp(outer[i], outer[next], 0.64);
+      pieces.push({
+        key: `e${i}`,
+        pts: [eStart, eEnd, inner[next], inner[i]],
+        color: MEGAMINX_COLORS[f[i * 2 + 1]],
+      });
+    }
+
     return (
-      <g>
-        <polygon points={pentagon(cx, cy, r, 0)} fill={colors[offset]} stroke="#0b0d12" strokeWidth={1.6} />
-        {[0, 1, 2, 3, 4].map((i) => {
-          const a = ((i * 72 - 54) * Math.PI) / 180;
-          const px = cx + Math.cos(a) * dist;
-          const py = cy + Math.sin(a) * dist;
-          const colIdx = (offset + 1 + ((i + (hash % 5)) % 5)) % colors.length;
-          return (
-            <polygon
-              key={i}
-              points={pentagon(px, py, r, 36)}
-              fill={colors[colIdx]}
-              stroke="#0b0d12"
-              strokeWidth={1.5}
-            />
-          );
-        })}
+      <g key={faceIdx}>
+        {pieces.map((p) => (
+          <polygon
+            key={p.key}
+            points={fmtPts(p.pts)}
+            fill={p.color}
+            stroke="#0b0d12"
+            strokeWidth={0.9}
+            strokeLinejoin="round"
+          />
+        ))}
+        {/* Center pentagon */}
+        <polygon
+          points={fmtPts(inner)}
+          fill={MEGAMINX_COLORS[f[10]]}
+          stroke="#0b0d12"
+          strokeWidth={1}
+          strokeLinejoin="round"
+        />
       </g>
     );
   };
 
+  const R = 21;
+  const dist = 36.5;
+
+  const renderHemisphere = (
+    cx: number,
+    cy: number,
+    centerFace: number,
+    ringFaces: number[],
+    baseRot: number
+  ) => (
+    <g>
+      {renderFace(centerFace, cx, cy, R, baseRot)}
+      {ringFaces.map((fIdx, i) => {
+        const angle = baseRot + 36 + i * 72;
+        const [px, py] = pt(cx, cy, dist, angle);
+        return renderFace(fIdx, px, py, R, angle + 180);
+      })}
+    </g>
+  );
+
   return (
-    <svg viewBox="0 0 240 120" className="w-full h-full select-none" aria-label="Megaminx preview">
-      {renderStar(64, 60, 0)}
-      {renderStar(176, 60, 6)}
+    <svg viewBox="0 0 260 132" className="w-full h-full select-none" aria-label="Megaminx 132-sticker scramble preview">
+      {/* Top hemisphere: U(0) surrounded by BR(3), R(2), F(1), L(5), BL(4) */}
+      {renderHemisphere(68, 66, 0, [3, 2, 1, 5, 4], 0)}
+      {/* Bottom hemisphere: D(6) surrounded by DBR(8), DR(7), DF(11), DL(10), DBL(9) */}
+      {renderHemisphere(192, 66, 6, [8, 7, 11, 10, 9], 36)}
     </svg>
   );
 }
@@ -477,6 +516,7 @@ export function ScramblePreview({
   mode = '2d',
   colorScheme = 'wca',
   interactive3D = false,
+  autoOrbit3D = false,
   animateDurationMs = 260,
   className = '',
   compact,
@@ -497,6 +537,7 @@ export function ScramblePreview({
             scramble={scramble}
             colorScheme={colorScheme}
             interactive={interactive3D}
+            autoOrbit={autoOrbit3D}
             animateDurationMs={animateDurationMs}
           />
         ) : (

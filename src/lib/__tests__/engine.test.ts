@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import {
   createSolvedCube,
+  createSolvedMegaminx,
   isCubeSolvedState,
   simulateCubeScramble,
   simulateClockScramble,
+  simulateMegaminxScramble,
   simulatePyraminxScramble,
 } from '../cubeState';
 import { PUZZLES, generateScramble } from '../scrambler';
@@ -413,5 +415,19 @@ describe('6-Face Color-Neutral Cross, Auto-CFOP Detector & 3BLD Speffz Memo', ()
     check('B', [0, 1, 0], [-1, 0, 0]); // B CW: U -> L
     check('M', [0, 0, 1], [0, -1, 0]); // M CW follows L: F -> D
     check('3Rw', [0, 0, 1], [0, 1, 0]); // Wide R follows R: F -> U
+  });
+
+  test('12-face (132-sticker) Megaminx Pochmann simulator obeys exact order-5 identities', () => {
+    const solved = JSON.stringify(createSolvedMegaminx().faces);
+    expect(JSON.stringify(simulateMegaminxScramble('R++ R--').faces)).toBe(solved);
+    expect(JSON.stringify(simulateMegaminxScramble('D++ D--').faces)).toBe(solved);
+    expect(JSON.stringify(simulateMegaminxScramble("U U'").faces)).toBe(solved);
+    expect(JSON.stringify(simulateMegaminxScramble('R++ R++ R++ R++ R++').faces)).toBe(solved);
+    expect(JSON.stringify(simulateMegaminxScramble('D++ D++ D++ D++ D++').faces)).toBe(solved);
+    expect(JSON.stringify(simulateMegaminxScramble('U U U U U').faces)).toBe(solved);
+    const scrambled = simulateMegaminxScramble(generateScramble('minx'));
+    expect(scrambled.faces).toHaveLength(12);
+    expect(scrambled.faces[0]).toHaveLength(11);
+    expect(JSON.stringify(scrambled.faces)).not.toBe(solved);
   });
 });

@@ -57,6 +57,9 @@ export function SmartCubeModal({
   const [demoMode, setDemoMode] = useState(false);
 
   const [scramble, setScramble] = useState(() => generateScramble('333'));
+  const [guidedScramble, setGuidedScramble] = useState(false);
+  const [scrambleCursor, setScrambleCursor] = useState(0);
+  const [wrongMoveStack, setWrongMoveStack] = useState<string[]>([]);
   const [cube, setCube] = useState<CubeState>(() => createSolvedCube(3));
   const [liveAnim, setLiveAnim] = useState<LiveMoveAnimation | null>(null);
   const animSeqRef = useRef(0);
@@ -74,7 +77,25 @@ export function SmartCubeModal({
 
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
+  const scrambleCursorRef = useRef(scrambleCursor);
+  scrambleCursorRef.current = scrambleCursor;
+  const wrongStackRef = useRef(wrongMoveStack);
+  wrongStackRef.current = wrongMoveStack;
   const startRef = useRef(0);
+
+  // Expand double turns (e.g. R2 -> R, R) for physical quarter-turn smart cube guidance
+  const quarterTokens = scramble
+    .split(/\s+/)
+    .filter(Boolean)
+    .flatMap((tok) => {
+      if (tok.endsWith('2')) {
+        const base = tok.slice(0, -1);
+        return [base, base];
+      }
+      return [tok];
+    });
+  const quarterTokensRef = useRef(quarterTokens);
+  quarterTokensRef.current = quarterTokens;
   const rafRef = useRef<number | null>(null);
   const splitsRef = useRef<{ cross?: number; f2l?: number; oll?: number; pll?: number }>({});
   const movesRef = useRef<string[]>([]);
@@ -92,14 +113,19 @@ export function SmartCubeModal({
   }, []);
 
   const resetSolveState = useCallback(
-    (nextScr?: string, startFromScrambled = true) => {
+    (nextScr?: string, startFromScrambled = true, startGuided = false) => {
       stopLoops();
       const scr = nextScr ?? generateScramble('333');
       setScramble(scr);
-      setCube(startFromScrambled ? simulateCubeScramble(3, scr) : createSolvedCube(3));
+      setCube(startFromScrambled && !startGuided ? simulateCubeScramble(3, scr) : createSolvedCube(3));
       setLiveAnim(null);
-      setPhase('ready');
-      phaseRef.current = 'ready';
+      setScrambleCursor(0);
+      scrambleCursorRef.current = 0;
+      setWrongMoveStack([]);
+      wrongStackRef.current = [];
+      const nextPhase = startGuided ? 'scrambling' : 'ready';
+      setPhase(nextPhase);
+      phaseRef.current = nextPhase;
       setElapsedMs(0);
       setMovesLog([]);
       movesRef.current = [];
@@ -114,6 +140,50 @@ export function SmartCubeModal({
   const handleIncomingMove = useCallback(
     (move: string) => {
       if (phaseRef.current === 'solved') return;
+
+      // Guided Physical Scramble Mode: verify each quarter-turn against expected scramble!
+      if (phaseRef.current === 'scrambling') {
+        setCube((prev) => {
+          const prevSnap = cloneCubeState(prev);
+          const next = cloneCubeState(prev);
+          applyCubeMove(next, move);
+          animSeqRef.current += 1;
+          setLiveAnim({ move, fromState: prevSnap, seq: animSeqRef.current });
+          return next;
+        });
+
+        const stack = wrongStackRef.current;
+        if (stack.length > 0) {
+          const expectedFix = stack[stack.length - 1];
+          if (move === expectedFix) {
+            const nextStack = stack.slice(0, -1);
+            wrongStackRef.current = nextStack;
+            setWrongMoveStack(nextStack);
+          } else {
+            const nextStack = [...stack, invertAlgorithm(move)];
+            wrongStackRef.current = nextStack;
+            setWrongMoveStack(nextStack);
+          }
+          return;
+        }
+
+        const expected = quarterTokensRef.current[scrambleCursorRef.current];
+        if (move === expected) {
+          const nextIdx = scrambleCursorRef.current + 1;
+          scrambleCursorRef.current = nextIdx;
+          setScrambleCursor(nextIdx);
+          if (nextIdx >= quarterTokensRef.current.length) {
+            phaseRef.current = 'ready';
+            setPhase('ready');
+            if (settings.soundEnabled) soundEngine.playReady();
+          }
+        } else {
+          const nextStack = [invertAlgorithm(move)];
+          wrongStackRef.current = nextStack;
+          setWrongMoveStack(nextStack);
+        }
+        return;
+      }
 
       setCube((prev) => {
         const prevSnap = cloneCubeState(prev);
@@ -383,28 +453,87 @@ export function SmartCubeModal({
             </div>
           )}
 
-          {/* Scramble Strip */}
+          {/* Scramble Strip + Guided Physical Scramble Progress */}
           <div
-            className="rounded-2xl px-4 py-3 flex items-center justify-between gap-3"
+            className="rounded-2xl px-4 py-3 space-y-2"
             style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}
           >
-            <div className="min-w-0">
-              <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-                Active Scramble
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                  {phase === 'scrambling'
+                    ? `Guided Scramble (${scrambleCursor}/${quarterTokens.length})`
+                    : 'Active Scramble'}
+                </span>
+                {wrongMoveStack.length > 0 && (
+                  <span
+                    className="text-[10px] font-mono-timer font-bold px-2 py-0.5 rounded-full"
+                    style={{ backgroundColor: 'rgba(244,63,94,0.18)', color: 'var(--danger)' }}
+                  >
+                    Undo: {wrongMoveStack[wrongMoveStack.length - 1]}
+                  </span>
+                )}
               </div>
-              <div className="font-mono-timer text-sm font-medium mt-0.5 truncate sm:whitespace-normal">
-                {scramble}
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextGuided = !guidedScramble;
+                    setGuidedScramble(nextGuided);
+                    resetSolveState(scramble, !nextGuided, nextGuided);
+                  }}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer"
+                  style={{
+                    backgroundColor: guidedScramble ? 'var(--accent-soft)' : 'var(--bg-subtle)',
+                    color: guidedScramble ? 'var(--accent)' : 'var(--text-secondary)',
+                  }}
+                >
+                  {guidedScramble ? 'Guided: ON' : 'Guided Scramble'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => resetSolveState(undefined, !guidedScramble, guidedScramble)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold shrink-0 cursor-pointer"
+                  style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text)' }}
+                >
+                  <Shuffle className="w-3 h-3" />
+                  New
+                </button>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => resetSolveState(undefined, true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 cursor-pointer"
-              style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text)' }}
-            >
-              <Shuffle className="w-3.5 h-3.5" />
-              New
-            </button>
+
+            {phase === 'scrambling' ? (
+              <div className="flex flex-wrap gap-1 font-mono-timer text-xs">
+                {quarterTokens.map((tok, i) => {
+                  const done = i < scrambleCursor;
+                  const current = i === scrambleCursor;
+                  return (
+                    <span
+                      key={i}
+                      className="px-1.5 py-0.5 rounded-md font-bold"
+                      style={{
+                        backgroundColor: current
+                          ? 'var(--accent-soft)'
+                          : done
+                            ? 'rgba(16,185,129,0.14)'
+                            : 'transparent',
+                        color: current
+                          ? 'var(--accent)'
+                          : done
+                            ? 'var(--ready)'
+                            : 'var(--text-muted)',
+                      }}
+                    >
+                      {tok}
+                    </span>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="font-mono-timer text-sm font-medium leading-relaxed">
+                {scramble}
+              </div>
+            )}
           </div>
 
           {/* 2-Column Live Telemetry & 3D Digital Twin */}

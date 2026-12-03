@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BarChart3, Calendar, Download, Flag, ImageDown, Target, TrendingUp, X } from 'lucide-react';
-import type { Session, SessionStats, Settings } from '../types';
+import type { Session, SessionStats, Settings, Solve } from '../types';
 import { formatTime, getEffectiveTime } from '../lib/format';
 import { buildHistogram, computeDailyActivity } from '../lib/stats';
 import { getPuzzleMeta } from '../lib/scrambler';
@@ -13,6 +13,7 @@ interface AnalyticsModalProps {
   settings: Settings;
   onClose: () => void;
   onExportCSV: () => void;
+  onSelectSolve?: (solve: Solve) => void;
 }
 
 type RangeKey = '25' | '50' | '100' | 'all';
@@ -24,6 +25,7 @@ export function AnalyticsModal({
   settings,
   onClose,
   onExportCSV,
+  onSelectSolve,
 }: AnalyticsModalProps) {
   const [range, setRange] = useState<RangeKey>('50');
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
@@ -462,14 +464,22 @@ export function AnalyticsModal({
                             fill={isPB ? '#fbbf24' : hoveredIdx === idx ? 'var(--accent)' : 'var(--text-secondary)'}
                           />
                         )}
-                        {/* Invisible hover column */}
+                        {/* Invisible clickable hover column */}
                         <rect
                           x={x - Math.max(4, plotW / chartData.length / 2)}
                           y={padT}
                           width={Math.max(8, plotW / chartData.length)}
                           height={plotH}
                           fill="transparent"
+                          className={onSelectSolve ? 'cursor-pointer' : undefined}
                           onMouseEnter={() => setHoveredIdx(idx)}
+                          onClick={() => {
+                            const targetSolve = session.solves[p.solveIndex];
+                            if (targetSolve && onSelectSolve) {
+                              onClose();
+                              onSelectSolve(targetSolve);
+                            }
+                          }}
                         />
                       </g>
                     );
@@ -514,7 +524,7 @@ export function AnalyticsModal({
                     </div>
                   ) : (
                     <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                      Hover over any point to inspect solve details
+                      Hover or click any point to inspect that solve
                     </span>
                   )}
                   {targetHitRate !== null && (

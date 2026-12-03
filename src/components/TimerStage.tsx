@@ -24,6 +24,8 @@ interface TimerStageProps {
   previewScramble: string;
   settings: Settings;
   stats: SessionStats;
+  /** Session historical average segment time (ms) per phase for LiveSplit pace deltas */
+  avgSplitSegments?: number[];
   lastSolve: Solve | null;
   modalOpen: boolean;
   onPhaseChange: (phase: TimerPhase) => void;
@@ -47,6 +49,7 @@ export function TimerStage({
   previewScramble,
   settings,
   stats,
+  avgSplitSegments = [],
   lastSolve,
   modalOpen,
   onPhaseChange,
@@ -839,23 +842,33 @@ export function TimerStage({
           </div>
         )}
 
-        {/* Live Splits strip when running multi-phase */}
+        {/* Live Splits strip when running multi-phase (with LiveSplit pace deltas!) */}
         {phase === 'running' && liveSplits.length > 0 && (
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
             {liveSplits.map((cumMs, idx) => {
               const segMs = idx === 0 ? cumMs : cumMs - liveSplits[idx - 1];
+              const refAvg = avgSplitSegments[idx];
+              const delta = refAvg !== undefined && refAvg > 0 ? segMs - refAvg : null;
               return (
                 <div
                   key={idx}
-                  className="px-2.5 py-1 rounded-lg text-xs font-mono-timer"
+                  className="px-2.5 py-1 rounded-lg text-xs font-mono-timer flex items-center gap-1.5"
                   style={{
                     backgroundColor: 'var(--surface)',
                     border: '1px solid var(--border)',
                     color: 'var(--text-secondary)',
                   }}
                 >
-                  <span className="opacity-65 mr-1.5">{settings.phaseLabels[idx] ?? `P${idx + 1}`}</span>
+                  <span className="opacity-65">{settings.phaseLabels[idx] ?? `P${idx + 1}`}</span>
                   <strong style={{ color: 'var(--text)' }}>{formatTime(segMs, settings.decimals)}</strong>
+                  {delta !== null && (
+                    <span
+                      className="text-[10px] font-bold"
+                      style={{ color: delta <= 0 ? 'var(--ready)' : 'var(--danger)' }}
+                    >
+                      ({formatDelta(delta, 2)})
+                    </span>
+                  )}
                 </div>
               );
             })}

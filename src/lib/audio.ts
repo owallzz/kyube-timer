@@ -39,18 +39,32 @@ class SoundEngine {
 
   playReady() {
     this.playTone(680, 0.06, 0.1, 'triangle');
+    this.vibrate(18);
   }
 
   playStart() {
     this.playTone(880, 0.07, 0.1, 'sine');
+    this.vibrate(10);
   }
 
   playSplit() {
     this.playTone(760, 0.05, 0.09, 'sine');
+    this.vibrate(12);
   }
 
   playStop() {
     this.playTone(520, 0.09, 0.11, 'sine');
+    this.vibrate(16);
+  }
+
+  vibrate(pattern: number | number[]) {
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(pattern);
+      }
+    } catch {
+      // ignore unsupported or restricted vibration
+    }
   }
 
   playInspectionCue(mark: 8 | 12 | 15) {
@@ -65,11 +79,12 @@ class SoundEngine {
   }
 
   playPBChime() {
-    // Uplifting major-9th arpeggio
+    // Uplifting major-9th arpeggio + celebratory haptic pulse
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((freq, i) => {
       this.playTone(freq, 0.22, 0.11, 'triangle', i * 0.07);
     });
+    this.vibrate([20, 45, 20, 45, 38]);
   }
 
   speak(text: string) {

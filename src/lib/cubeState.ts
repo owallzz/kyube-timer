@@ -570,3 +570,154 @@ export function simulateSq1Scramble(scramble: string): Sq1State {
 
   return { top, bottom };
 }
+
+// ---------- True 12-Face (132-Sticker) Megaminx State Simulator ----------
+// 12 faces (0..11), each with 11 stickers: 0..9 perimeter ring CW (even=corners, odd=edges) + 10=center
+export const MEGAMINX_COLORS: string[] = [
+  '#f8fafc', // 0: U (White)
+  '#16c964', // 1: F (Green)
+  '#ef3e4a', // 2: R (Red)
+  '#2575fc', // 3: BR (Blue)
+  '#ffd60a', // 4: BL (Yellow)
+  '#a855f7', // 5: L (Purple)
+  '#94a3b8', // 6: D (Grey)
+  '#fde68a', // 7: DR (Cream)
+  '#f472b6', // 8: DBR (Pink)
+  '#84cc16', // 9: DBL (Lime)
+  '#ff7a18', // 10: DL (Orange)
+  '#06b6d4', // 11: DF (Cyan)
+];
+
+export interface MegaminxState {
+  /** 12 faces x 11 stickers (0..9 ring, 10 center) */
+  faces: number[][];
+}
+
+function rotRingCW(face: number[], steps = 1) {
+  const shift = (((steps * 2) % 10) + 10) % 10;
+  const copy = face.slice(0, 10);
+  for (let i = 0; i < 10; i++) {
+    face[(i + shift) % 10] = copy[i];
+  }
+}
+
+function cycle5Strips(
+  faces: number[][],
+  strips: [number, number, number, number][] // [faceIdx, s0, s1, s2]
+) {
+  const saved = strips.map(([f, a, b, c]) => [faces[f][a], faces[f][b], faces[f][c]]);
+  for (let i = 0; i < 5; i++) {
+    const [f, a, b, c] = strips[(i + 1) % 5];
+    faces[f][a] = saved[i][0];
+    faces[f][b] = saved[i][1];
+    faces[f][c] = saved[i][2];
+  }
+}
+
+function cycle5Faces(faces: number[][], idxs: [number, number, number, number, number]) {
+  const saved = idxs.map((f) => [...faces[f]]);
+  for (let i = 0; i < 5; i++) {
+    faces[idxs[(i + 1) % 5]] = saved[i];
+  }
+}
+
+export function createSolvedMegaminx(): MegaminxState {
+  return {
+    faces: Array.from({ length: 12 }, (_, f) => new Array<number>(11).fill(f)),
+  };
+}
+
+/**
+ * Simulates official WCA Pochmann Megaminx notation (R++, R--, D++, D--, U, U').
+ * Preserves exact dodecahedron group order: (R++)^5 = I, (D++)^5 = I, U^5 = I, R++ R-- = I!
+ */
+export function simulateMegaminxScramble(scramble: string): MegaminxState {
+  const state = createSolvedMegaminx();
+  const F = state.faces;
+
+  const turnU = (cwSteps: number) => {
+    const reps = ((cwSteps % 5) + 5) % 5;
+    for (let r = 0; r < reps; r++) {
+      rotRingCW(F[0], 1);
+      // U CW cycles F(1) -> L(5) -> BL(4) -> BR(3) -> R(2) -> F(1) on their top strips [0,1,2]
+      cycle5Strips(F, [
+        [1, 0, 1, 2],
+        [5, 0, 1, 2],
+        [4, 0, 1, 2],
+        [3, 0, 1, 2],
+        [2, 0, 1, 2],
+      ]);
+    }
+  };
+
+  // Pochmann D++ rotates bottom 11 pieces (D face + bottom ring + bottom-half of upper ring) by 2/5 turn
+  const turnD = (steps: number) => {
+    const reps = ((steps % 5) + 5) % 5;
+    for (let r = 0; r < reps; r++) {
+      rotRingCW(F[6], 1);
+      // Cycle lower ring faces 11(DF) -> 7(DR) -> 8(DBR) -> 9(DBL) -> 10(DL)
+      cycle5Faces(F, [11, 7, 8, 9, 10]);
+      // Cycle lower 7 stickers (indices 3..9) + center on upper side faces 1->2->3->4->5
+      const upperOrder = [1, 2, 3, 4, 5];
+      const saved = upperOrder.map((f) => [
+        F[f][3],
+        F[f][4],
+        F[f][5],
+        F[f][6],
+        F[f][7],
+        F[f][8],
+        F[f][9],
+        F[f][10],
+      ]);
+      for (let i = 0; i < 5; i++) {
+        const dst = upperOrder[(i + 1) % 5];
+        const src = saved[i];
+        F[dst][3] = src[0];
+        F[dst][4] = src[1];
+        F[dst][5] = src[2];
+        F[dst][6] = src[3];
+        F[dst][7] = src[4];
+        F[dst][8] = src[5];
+        F[dst][9] = src[6];
+        F[dst][10] = src[7];
+      }
+    }
+  };
+
+  // Pochmann R++ rotates the right hemisphere around the R-BL/DR axis (order 5)
+  const turnR = (steps: number) => {
+    const reps = ((steps % 5) + 5) % 5;
+    for (let r = 0; r < reps; r++) {
+      rotRingCW(F[8], 1);
+      // Cycle the 5 faces bordering DBR(8): R(2) -> BR(3) -> DBL(9) -> D(6) -> DR(7)
+      cycle5Faces(F, [2, 3, 9, 6, 7]);
+      // Cycle adjacent strips on the 5 belt faces: U(0), F(1), DF(11), DL(10), BL(4)
+      const belt: [number, number[]][] = [
+        [0, [2, 3, 4, 5, 6]],
+        [4, [6, 7, 8, 9, 0]],
+        [10, [4, 5, 6, 7, 8]],
+        [11, [2, 3, 4, 5, 6]],
+        [1, [2, 3, 4, 5, 6]],
+      ];
+      const saved = belt.map(([f, idxs]) => idxs.map((k) => F[f][k]));
+      for (let i = 0; i < 5; i++) {
+        const [dstF, dstIdxs] = belt[(i + 1) % 5];
+        const src = saved[i];
+        dstIdxs.forEach((k, j) => {
+          F[dstF][k] = src[j];
+        });
+      }
+    }
+  };
+
+  for (const tok of scramble.split(/\s+/).filter(Boolean)) {
+    if (tok === 'R++') turnR(2);
+    else if (tok === 'R--') turnR(3);
+    else if (tok === 'D++') turnD(2);
+    else if (tok === 'D--') turnD(3);
+    else if (tok === 'U') turnU(1);
+    else if (tok === "U'") turnU(4);
+  }
+
+  return state;
+}
