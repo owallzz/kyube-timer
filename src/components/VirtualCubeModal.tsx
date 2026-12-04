@@ -227,7 +227,7 @@ export function VirtualCubeModal({
             </div>
           </div>
 
-          <button
+          <button aria-label="Close"
             type="button"
             onClick={onClose}
             className="p-2 rounded-xl cursor-pointer"
@@ -310,7 +310,7 @@ export function VirtualCubeModal({
             {status === 'solved' && (
               <div
                 className="animate-pop-in absolute top-3 left-1/2 -translate-x-1/2 px-3.5 py-1 rounded-full text-xs font-bold flex items-center gap-1.5"
-                style={{ backgroundColor: 'rgba(16,185,129,0.2)', color: 'var(--ready)' }}
+                style={{ backgroundColor: 'color-mix(in srgb, var(--ready) 20%, transparent)', color: 'var(--ready)' }}
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 Cube Solved in {moveCount} moves ({tps} TPS)!
@@ -339,7 +339,7 @@ export function VirtualCubeModal({
 
           {/* Keyboard Cheat Sheet */}
           <div
-            className="w-full rounded-xl px-4 py-2.5 text-[11px] flex flex-wrap items-center justify-between gap-2"
+            className="w-full rounded-xl px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2"
             style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-secondary)' }}
           >
             <span>

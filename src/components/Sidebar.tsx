@@ -80,7 +80,7 @@ function MiniSparkline({ solves }: { solves: Solve[] }) {
 
   return (
     <div className="mt-2.5 pt-2" style={{ borderTop: '1px solid var(--border)' }}>
-      <div className="flex items-center justify-between text-[10px] mb-1" style={{ color: 'var(--text-muted)' }}>
+      <div className="flex items-center justify-between text-xs mb-1" style={{ color: 'var(--text-muted)' }}>
         <span className="font-semibold uppercase tracking-wider">Recent Trend</span>
         <span className="font-mono-timer">Last {Math.min(24, solves.length)}</span>
       </div>
@@ -261,17 +261,17 @@ export function Sidebar({
                   color: 'var(--text)',
                 }}
               />
-              <button
+              <button aria-label="Save session name"
                 type="submit"
-                className="p-1.5 rounded-lg cursor-pointer"
+                className="tap-target p-1.5 rounded-lg cursor-pointer"
                 style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
               >
                 <Check className="w-3.5 h-3.5" />
               </button>
-              <button
+              <button aria-label="Cancel rename"
                 type="button"
                 onClick={() => setRenaming(false)}
-                className="p-1.5 rounded-lg cursor-pointer"
+                className="tap-target p-1.5 rounded-lg cursor-pointer"
                 style={{ backgroundColor: 'var(--surface)' }}
               >
                 <X className="w-3.5 h-3.5" />
@@ -292,7 +292,7 @@ export function Sidebar({
                   <div className="text-sm font-semibold truncate" style={{ color: 'var(--text)' }}>
                     {activeSession.name}
                   </div>
-                  <div className="text-[11px] flex items-center gap-1.5" style={{ color: 'var(--text-muted)' }}>
+                  <div className="text-xs flex items-center gap-1.5" style={{ color: 'var(--text-muted)' }}>
                     <span>{puzzleMeta.shortName}</span>
                     <span>•</span>
                     <span>
@@ -334,7 +334,7 @@ export function Sidebar({
                         >
                           <div className="min-w-0">
                             <div className="font-semibold truncate">{s.name}</div>
-                            <div className="text-[10px] opacity-70">
+                            <div className="text-xs opacity-70">
                               {pm.shortName} • {s.solves.length} solves
                             </div>
                           </div>
@@ -361,9 +361,9 @@ export function Sidebar({
                           color: 'var(--text)',
                         }}
                       />
-                      <button
+                      <button aria-label="Save"
                         type="submit"
-                        className="p-1.5 rounded-lg cursor-pointer"
+                        className="tap-target p-1.5 rounded-lg cursor-pointer"
                         style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
                       >
                         <Check className="w-3 h-3" />
@@ -386,10 +386,10 @@ export function Sidebar({
           )}
 
           {/* Mobile close button */}
-          <button
+          <button aria-label="Close session drawer"
             type="button"
             onClick={onCloseMobile}
-            className="lg:hidden p-2 rounded-xl cursor-pointer"
+            className="tap-target lg:hidden p-2 rounded-xl cursor-pointer"
             style={{ backgroundColor: 'var(--surface)', color: 'var(--text-secondary)' }}
           >
             <X className="w-4 h-4" />
@@ -405,8 +405,8 @@ export function Sidebar({
                 setRenameDraft(activeSession.name);
                 setRenaming(true);
               }}
-              title="Rename session"
-              className="p-1.5 rounded-lg text-xs transition-colors hover:opacity-100 opacity-70 cursor-pointer"
+              title="Rename session" aria-label="Rename session"
+              className="tap-target p-1.5 rounded-lg text-xs transition-colors hover:opacity-100 opacity-70 cursor-pointer"
               style={{ color: 'var(--text-secondary)' }}
             >
               <Edit2 className="w-3.5 h-3.5" />
@@ -415,8 +415,8 @@ export function Sidebar({
               type="button"
               onClick={onCopySummary}
               disabled={activeSession.solves.length === 0}
-              title="Copy shareable session summary"
-              className="p-1.5 rounded-lg text-xs transition-colors hover:opacity-100 opacity-70 disabled:opacity-25 cursor-pointer"
+              title="Copy shareable session summary" aria-label="Copy shareable session summary"
+              className="tap-target p-1.5 rounded-lg text-xs transition-colors hover:opacity-100 opacity-70 disabled:opacity-25 cursor-pointer"
               style={{ color: 'var(--text-secondary)' }}
             >
               <Copy className="w-3.5 h-3.5" />
@@ -432,8 +432,8 @@ export function Sidebar({
                 }
               }}
               disabled={activeSession.solves.length === 0}
-              title="Clear all solves in session"
-              className="p-1.5 rounded-lg text-xs transition-colors hover:opacity-100 opacity-70 disabled:opacity-25 cursor-pointer"
+              title="Clear all solves in session" aria-label="Clear all solves in session"
+              className="tap-target p-1.5 rounded-lg text-xs transition-colors hover:opacity-100 opacity-70 disabled:opacity-25 cursor-pointer"
               style={{ color: 'var(--text-secondary)' }}
             >
               <Eraser className="w-3.5 h-3.5" />
@@ -446,8 +446,8 @@ export function Sidebar({
                     onDeleteSession(activeSession.id);
                   }
                 }}
-                title="Delete session"
-                className="p-1.5 rounded-lg text-xs transition-colors hover:opacity-100 opacity-70 cursor-pointer"
+                title="Delete session" aria-label="Delete session"
+                className="tap-target p-1.5 rounded-lg text-xs transition-colors hover:opacity-100 opacity-70 cursor-pointer"
                 style={{ color: 'var(--danger)' }}
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -461,7 +461,7 @@ export function Sidebar({
               onCloseMobile();
               onOpenAnalytics();
             }}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
             style={{
               backgroundColor: 'var(--accent-soft)',
               color: 'var(--accent)',
@@ -484,7 +484,7 @@ export function Sidebar({
           }}
         >
           <div
-            className="grid grid-cols-3 text-[10px] font-bold uppercase tracking-wider pb-1.5 mb-1"
+            className="grid grid-cols-3 text-xs font-bold uppercase tracking-wider pb-1.5 mb-1"
             style={{
               color: 'var(--text-muted)',
               borderBottom: '1px solid var(--border)',
@@ -528,7 +528,7 @@ export function Sidebar({
           </div>
 
           <div
-            className="mt-2 pt-2 flex items-center justify-between text-[11px]"
+            className="mt-2 pt-2 flex items-center justify-between text-xs"
             style={{ borderTop: '1px solid var(--border)', color: 'var(--text-secondary)' }}
           >
             <span>
@@ -551,7 +551,7 @@ export function Sidebar({
 
       {/* Solve List Header + Multi-Select & Search */}
       <div className="px-3.5 pt-2.5 pb-1.5 flex items-center justify-between gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+        <span className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
           {selectMode ? `${selectedIds.size} Selected` : `Solves (${activeSession.solves.length})`}
         </span>
         <div className="flex items-center gap-1">
@@ -559,9 +559,9 @@ export function Sidebar({
             <button
               type="button"
               onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
-              className="p-1 rounded-md cursor-pointer transition-colors"
+              className="tap-target p-1 rounded-md cursor-pointer transition-colors"
               style={{ color: selectMode ? 'var(--accent)' : 'var(--text-muted)' }}
-              title={selectMode ? 'Exit bulk select' : 'Bulk select solves (move / delete)'}
+              title={selectMode ? 'Exit bulk select' : 'Bulk select solves (move / delete)'} aria-label={selectMode ? 'Exit bulk select' : 'Bulk select solves (move / delete)'}
             >
               <CheckSquare className="w-3.5 h-3.5" />
             </button>
@@ -572,9 +572,9 @@ export function Sidebar({
               setShowSearch((s) => !s);
               if (showSearch) setSearchQuery('');
             }}
-            className="p-1 rounded-md cursor-pointer transition-colors"
+            className="tap-target p-1 rounded-md cursor-pointer transition-colors"
             style={{ color: showSearch ? 'var(--accent)' : 'var(--text-muted)' }}
-            title="Filter solves"
+            title="Filter solves" aria-label="Filter solves"
           >
             <Search className="w-3.5 h-3.5" />
           </button>
@@ -584,7 +584,7 @@ export function Sidebar({
       {/* Bulk Action Bar */}
       {selectMode && (
         <div
-          className="mx-3 mb-2 px-2.5 py-1.5 rounded-xl flex items-center justify-between gap-1 text-[11px] relative"
+          className="mx-3 mb-2 px-2.5 py-1.5 rounded-xl flex items-center justify-between gap-1 text-xs relative"
           style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border-strong)' }}
         >
           <button
@@ -623,7 +623,7 @@ export function Sidebar({
                 exitSelectMode();
               }}
               className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg font-semibold cursor-pointer disabled:opacity-35"
-              style={{ backgroundColor: 'rgba(244,63,94,0.16)', color: 'var(--danger)' }}
+              style={{ backgroundColor: 'color-mix(in srgb, var(--danger) 16%, transparent)', color: 'var(--danger)' }}
             >
               <Trash2 className="w-3 h-3" />
               Delete
@@ -634,7 +634,7 @@ export function Sidebar({
             <div
               className="studio-modal animate-pop-in absolute left-0 right-0 top-full mt-1 rounded-xl p-1.5 z-40 space-y-0.5"
             >
-              <div className="px-2 py-0.5 text-[10px] font-bold uppercase" style={{ color: 'var(--text-muted)' }}>
+              <div className="px-2 py-0.5 text-xs font-bold uppercase" style={{ color: 'var(--text-muted)' }}>
                 Move {selectedIds.size} solve(s) to:
               </div>
               {sessions
@@ -683,7 +683,7 @@ export function Sidebar({
             <p className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
               {activeSession.solves.length === 0 ? 'No solves yet' : 'No matching solves'}
             </p>
-            <p className="text-[11px] mt-1" style={{ color: 'var(--text-muted)' }}>
+            <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
               {activeSession.solves.length === 0
                 ? 'Hold Spacebar or tap the timer to start your first solve.'
                 : 'Try a different filter query.'}
@@ -741,7 +741,7 @@ export function Sidebar({
                         style={{ backgroundColor: paceColor }}
                       />
                     )}
-                    <span className="font-mono-timer text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                    <span className="font-mono-timer text-xs" style={{ color: 'var(--text-muted)' }}>
                       {index + 1}
                     </span>
                   </div>
@@ -760,7 +760,7 @@ export function Sidebar({
                     >
                       {formatSolveTime(solve, settings.decimals)}
                     </span>
-                    {isPB && <Sparkles className="w-3 h-3 shrink-0" style={{ color: '#fbbf24' }} />}
+                    {isPB && <Sparkles className="w-3 h-3 shrink-0" style={{ color: 'var(--gold)' }} />}
                     {solve.comment && (
                       <MessageSquare
                         className="w-3 h-3 shrink-0 opacity-75"
@@ -771,7 +771,7 @@ export function Sidebar({
 
                   {/* Ao5 shown normally; inline quick +2 / DNF / Delete actions fade in on hover */}
                   <span
-                    className="text-right font-mono-timer text-[11px] group-hover:opacity-0 transition-opacity"
+                    className="text-right font-mono-timer text-xs group-hover:opacity-0 transition-opacity"
                     style={{ color: 'var(--text-muted)' }}
                   >
                     {ao5 !== null ? formatTime(ao5, settings.decimals) : '—'}
@@ -789,7 +789,7 @@ export function Sidebar({
                       type="button"
                       onClick={() => onQuickPenalty(solve.id, '+2')}
                       title="Toggle +2"
-                      className="px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer"
+                      className="px-1.5 py-0.5 rounded text-xs font-bold cursor-pointer"
                       style={{
                         color: solve.penalty === '+2' ? 'var(--warn)' : 'var(--text-secondary)',
                       }}
@@ -800,7 +800,7 @@ export function Sidebar({
                       type="button"
                       onClick={() => onQuickPenalty(solve.id, 'DNF')}
                       title="Toggle DNF"
-                      className="px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer"
+                      className="px-1.5 py-0.5 rounded text-xs font-bold cursor-pointer"
                       style={{
                         color: solve.penalty === 'DNF' ? 'var(--danger)' : 'var(--text-secondary)',
                       }}
@@ -810,7 +810,7 @@ export function Sidebar({
                     <button
                       type="button"
                       onClick={() => onQuickDeleteSolve(solve.id)}
-                      title="Delete solve"
+                      title="Delete solve" aria-label="Delete solve"
                       className="p-0.5 rounded cursor-pointer opacity-75 hover:opacity-100"
                       style={{ color: 'var(--danger)' }}
                     >

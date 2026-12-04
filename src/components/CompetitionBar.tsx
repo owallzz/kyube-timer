@@ -98,7 +98,7 @@ export function CompetitionBar({
         className="rounded-2xl px-3.5 py-2.5 flex flex-col gap-2"
         style={{
           backgroundColor: 'var(--surface)',
-          border: isComplete ? '1px solid rgba(16,185,129,0.5)' : '1px solid var(--border-strong)',
+          border: isComplete ? '1px solid color-mix(in srgb, var(--ready) 50%, transparent)' : '1px solid var(--border-strong)',
         }}
       >
         {/* Top strip */}
@@ -109,16 +109,16 @@ export function CompetitionBar({
               WCA Comp Round
             </span>
             <span
-              className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+              className="text-xs font-bold px-2 py-0.5 rounded-full"
               style={{
-                backgroundColor: isComplete ? 'rgba(16,185,129,0.18)' : 'var(--accent-soft)',
+                backgroundColor: isComplete ? 'color-mix(in srgb, var(--ready) 18%, transparent)' : 'var(--accent-soft)',
                 color: isComplete ? 'var(--ready)' : 'var(--accent)',
               }}
             >
               {isComplete ? `Ao5: ${formatTime(finalAo5, settings.decimals)}` : `Solve ${count + 1} of 5`}
             </span>
             {count === 4 && (
-              <span className="text-[11px] font-mono-timer hidden sm:inline" style={{ color: 'var(--text-secondary)' }}>
+              <span className="text-xs font-mono-timer hidden sm:inline" style={{ color: 'var(--text-secondary)' }}>
                 BPA <strong style={{ color: 'var(--ready)' }}>{formatTime(bpa, settings.decimals)}</strong> • WPA{' '}
                 <strong style={{ color: 'var(--warn)' }}>{formatTime(wpa, settings.decimals)}</strong>
               </span>
@@ -131,7 +131,7 @@ export function CompetitionBar({
                 <button
                   type="button"
                   onClick={handleDownloadCard}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
                   style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text)' }}
                 >
                   <ImageDown className="w-3.5 h-3.5" />
@@ -140,7 +140,7 @@ export function CompetitionBar({
                 <button
                   type="button"
                   onClick={handleCopyResult}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
                   style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text)' }}
                 >
                   {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
@@ -152,7 +152,7 @@ export function CompetitionBar({
               type="button"
               onClick={onResetRound}
               title="Start new 5-solve round"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
               style={{
                 backgroundColor: isComplete ? 'var(--accent)' : 'var(--bg-subtle)',
                 color: isComplete ? 'var(--accent-fg)' : 'var(--text-secondary)',
@@ -164,7 +164,7 @@ export function CompetitionBar({
             <button
               type="button"
               onClick={onExitComp}
-              title="Exit WCA Comp Mode"
+              title="Exit WCA Comp Mode" aria-label="Exit WCA Comp Mode"
               className="p-1 rounded-lg cursor-pointer opacity-70 hover:opacity-100"
               style={{ color: 'var(--text-secondary)' }}
             >
@@ -188,7 +188,7 @@ export function CompetitionBar({
                   border: isCurrent ? '1px solid var(--accent)' : '1px solid var(--border)',
                 }}
               >
-                <div className="text-[9px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                <div className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
                   #{slot + 1}
                 </div>
                 <div

@@ -89,7 +89,7 @@ export function SettingsModal({
               </p>
             </div>
           </div>
-          <button
+          <button aria-label="Close"
             type="button"
             onClick={onClose}
             className="p-2 rounded-xl cursor-pointer"
@@ -356,7 +356,7 @@ export function SettingsModal({
                             <div className="text-sm font-bold truncate" style={{ color: 'var(--text)' }}>
                               {t.name}
                             </div>
-                            <div className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
+                            <div className="text-xs truncate" style={{ color: 'var(--text-muted)' }}>
                               {t.description}
                             </div>
                           </div>
@@ -509,7 +509,7 @@ export function SettingsModal({
                 {settings.phaseCount > 1 && (
                   <>
                     <div className="flex items-center gap-2 pt-1">
-                      <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                      <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
                         Presets:
                       </span>
                       <button
@@ -520,7 +520,7 @@ export function SettingsModal({
                             phaseLabels: ['Cross', 'F2L', 'OLL', 'PLL'],
                           })
                         }
-                        className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
                         style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text)' }}
                       >
                         CFOP (4)
@@ -533,7 +533,7 @@ export function SettingsModal({
                             phaseLabels: ['FB', 'SB', 'CMLL', 'LSE'],
                           })
                         }
-                        className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
                         style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text)' }}
                       >
                         Roux (4)
@@ -546,7 +546,7 @@ export function SettingsModal({
                             phaseLabels: ['Memo', 'Exec'],
                           })
                         }
-                        className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
                         style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text)' }}
                       >
                         BLD Memo/Exec (2)
@@ -556,7 +556,7 @@ export function SettingsModal({
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
                       {Array.from({ length: settings.phaseCount }, (_, i) => (
                         <div key={i}>
-                          <label className="text-[10px] font-bold uppercase" style={{ color: 'var(--text-muted)' }}>
+                          <label className="text-xs font-bold uppercase" style={{ color: 'var(--text-muted)' }}>
                             Phase {i + 1}
                           </label>
                           <input

@@ -980,7 +980,7 @@ export function App() {
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
         {/* Top Studio App Bar */}
         <header
-          className={`chrome-transition h-14 px-3 sm:px-5 flex items-center justify-between gap-3 shrink-0 ${
+          className={`chrome-transition h-16 px-3 sm:px-4 flex items-center justify-between gap-3 shrink-0 ${
             focusDimmed ? 'opacity-0 pointer-events-none -translate-y-2' : 'opacity-100 translate-y-0'
           }`}
           style={{
@@ -994,7 +994,8 @@ export function App() {
               type="button"
               onClick={() => updateSettings({ sidebarCollapsed: !settings.sidebarCollapsed })}
               title="Toggle sidebar ([)"
-              className="hidden lg:inline-flex p-2 rounded-xl transition-colors cursor-pointer row-hover"
+              aria-pressed={!settings.sidebarCollapsed} aria-label="Toggle sidebar ([)"
+              className="hidden lg:inline-flex icon-btn transition-colors row-hover"
               style={{
                 backgroundColor: settings.sidebarCollapsed ? 'var(--accent-soft)' : 'transparent',
                 border: '1px solid var(--border)',
@@ -1007,7 +1008,8 @@ export function App() {
             <button
               type="button"
               onClick={() => setMobileSidebarOpen(true)}
-              className="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
+              aria-label={`Open solves (${activeSession.solves.length})`}
+              className="lg:hidden inline-flex items-center gap-1.5 h-10 px-3 rounded-xl text-[13px] font-semibold cursor-pointer"
               style={{
                 backgroundColor: 'var(--surface)',
                 border: '1px solid var(--border)',
@@ -1018,9 +1020,9 @@ export function App() {
               <span className="font-mono-timer">{activeSession.solves.length}</span>
             </button>
 
-            <div className="flex items-center gap-2">
-              <img src="/icon.svg" alt="" className="w-7 h-7 rounded-lg shadow-xs" />
-              <span className="font-bold tracking-tight text-sm sm:text-base hidden sm:inline">
+            <div className="flex items-center gap-2 shrink-0">
+              <img src="/icon.svg" alt="" className="w-8 h-8 rounded-lg" />
+              <span className="font-bold tracking-tight text-sm sm:text-base hidden sm:inline whitespace-nowrap">
                 Kyube
                 <span style={{ color: 'var(--accent)' }}>Timer</span>
               </span>
@@ -1030,7 +1032,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => updateSettings({ sidebarCollapsed: false })}
-                className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer"
+                className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer"
                 style={{
                   backgroundColor: 'var(--surface)',
                   border: '1px solid var(--border)',
@@ -1044,8 +1046,8 @@ export function App() {
 
             {!isOnline && (
               <span
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold"
-                style={{ backgroundColor: 'rgba(245,158,11,0.16)', color: 'var(--warn)' }}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold"
+                style={{ backgroundColor: 'color-mix(in srgb, var(--warn) 16%, transparent)', color: 'var(--warn)' }}
               >
                 <WifiOff className="w-3 h-3" />
                 Offline
@@ -1057,8 +1059,8 @@ export function App() {
                 type="button"
                 onClick={() => handleSetMetronome(false, metroBpm)}
                 title="Click to stop metronome"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono-timer font-bold cursor-pointer"
-                style={{ backgroundColor: 'rgba(16,185,129,0.16)', color: 'var(--ready)' }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono-timer font-bold cursor-pointer"
+                style={{ backgroundColor: 'color-mix(in srgb, var(--ready) 16%, transparent)', color: 'var(--ready)' }}
               >
                 <Activity className="w-3 h-3 animate-pulse" />
                 <span>{metroBpm} BPM</span>
@@ -1069,7 +1071,7 @@ export function App() {
 
           {/* Center: Cohesive Segmented Mode Capsule */}
           <div
-            className="hidden md:inline-flex items-center p-0.5 rounded-xl"
+            className="hidden md:inline-flex items-center gap-0.5 p-1 rounded-xl"
             style={{
               backgroundColor: 'var(--surface)',
               border: '1px solid var(--border)',
@@ -1079,57 +1081,60 @@ export function App() {
               type="button"
               onClick={() => updateSettings({ inspectionEnabled: !settings.inspectionEnabled })}
               title="Toggle WCA 15s Inspection"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
+              aria-pressed={settings.inspectionEnabled}
+              aria-label="15s WCA inspection"
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-[13px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
               style={{
-                backgroundColor: settings.inspectionEnabled ? 'rgba(245,158,11,0.18)' : 'transparent',
+                backgroundColor: settings.inspectionEnabled ? 'color-mix(in srgb, var(--warn) 18%, transparent)' : 'transparent',
                 color: settings.inspectionEnabled ? 'var(--warn)' : 'var(--text-secondary)',
               }}
             >
-              <TimerIcon className="w-3.5 h-3.5" />
+              <TimerIcon className="w-4 h-4" />
               <span>15s WCA</span>
             </button>
             <button
               type="button"
               onClick={handleToggleCompMode}
               title="WCA 5-Solve Competition Round (C)"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
+              aria-pressed={compMode}
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-[13px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
               style={{
-                backgroundColor: compMode ? 'rgba(16,185,129,0.18)' : 'transparent',
+                backgroundColor: compMode ? 'color-mix(in srgb, var(--ready) 18%, transparent)' : 'transparent',
                 color: compMode ? 'var(--ready)' : 'var(--text-secondary)',
               }}
             >
-              <Trophy className="w-3.5 h-3.5" />
+              <Trophy className="w-4 h-4" />
               <span>Comp</span>
             </button>
             <button
               type="button"
               onClick={() => setVirtualCubeOpen(true)}
               title="3D Virtual Speedcube Simulator (V)"
-              className="row-hover inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
+              className="row-hover inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-[13px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
               style={{ color: 'var(--text-secondary)' }}
             >
-              <Box className="w-3.5 h-3.5" />
+              <Box className="w-4 h-4" />
               <span>Virtual</span>
             </button>
             <button
               type="button"
               onClick={() => setBattleOpen(true)}
               title="1v1 Local Battle Arena (B)"
-              className="row-hover inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
+              className="row-hover inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-[13px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
               style={{ color: 'var(--text-secondary)' }}
             >
-              <Swords className="w-3.5 h-3.5" />
+              <Swords className="w-4 h-4" />
               <span>1v1</span>
             </button>
             <button
               type="button"
               onClick={() => setSmartCubeOpen(true)}
-              title="Bluetooth Smart Cube Studio (G)"
-              className="row-hover inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
+              title="Bluetooth Smart Cube Studio (G)" aria-label="Smart cube"
+              className="row-hover inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-[13px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
               style={{ color: 'var(--text-secondary)' }}
             >
-              <Bluetooth className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">Smart</span>
+              <Bluetooth className="w-4 h-4" />
+              <span className="hidden xl:inline">Smart</span>
             </button>
           </div>
 
@@ -1140,32 +1145,34 @@ export function App() {
               type="button"
               onClick={() => updateSettings({ inspectionEnabled: !settings.inspectionEnabled })}
               title="Toggle WCA 15s Inspection"
-              className="md:hidden inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
+              aria-pressed={settings.inspectionEnabled}
+              aria-label="15s WCA inspection"
+              className="md:hidden inline-flex items-center justify-center gap-1 h-10 min-w-10 px-2.5 rounded-xl text-[13px] font-semibold cursor-pointer"
               style={{
-                backgroundColor: settings.inspectionEnabled ? 'rgba(245,158,11,0.18)' : 'var(--surface)',
+                backgroundColor: settings.inspectionEnabled ? 'color-mix(in srgb, var(--warn) 18%, transparent)' : 'var(--surface)',
                 color: settings.inspectionEnabled ? 'var(--warn)' : 'var(--text-secondary)',
                 border: '1px solid var(--border)',
               }}
             >
-              <TimerIcon className="w-3.5 h-3.5" />
+              <TimerIcon className="w-4 h-4" />
               <span className="hidden xs:inline">15s</span>
             </button>
 
             <button
               type="button"
               onClick={() => setCommandPaletteOpen(true)}
-              title="Command Palette (Ctrl+K)"
-              className="inline-flex items-center gap-2 px-2 xl:px-2.5 py-1.5 rounded-xl text-xs cursor-pointer row-hover"
+              title="Command Palette (Ctrl+K)" aria-label="Command palette"
+              className="hidden sm:inline-flex items-center justify-center gap-2 h-10 min-w-10 px-2.5 xl:px-3 rounded-xl text-[13px] cursor-pointer row-hover"
               style={{
                 backgroundColor: 'var(--surface)',
                 border: '1px solid var(--border)',
                 color: 'var(--text-muted)',
               }}
             >
-              <Command className="w-3.5 h-3.5 xl:w-3 xl:h-3" />
-              <span className="hidden xl:inline">Actions</span>
+              <Command className="w-4 h-4" />
+              <span className="hidden 2xl:inline">Actions</span>
               <kbd
-                className="hidden xl:inline font-mono-timer text-[10px] px-1.5 py-0.5 rounded"
+                className="hidden 2xl:inline font-mono-timer text-xs px-1.5 py-0.5 rounded"
                 style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-secondary)' }}
               >
                 Ctrl+K
@@ -1173,7 +1180,7 @@ export function App() {
             </button>
 
             <div
-              className="inline-flex items-center p-0.5 rounded-xl"
+              className="inline-flex items-center gap-0.5 p-1 rounded-xl"
               style={{
                 backgroundColor: 'var(--surface)',
                 border: '1px solid var(--border)',
@@ -1182,54 +1189,54 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setRecordsOpen(true)}
-                title="All-Time Personal Bests & Milestones (R)"
-                className="row-hover inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                title="All-Time Personal Bests & Milestones (R)" aria-label="Records"
+                className="row-hover inline-flex items-center gap-1.5 h-9 px-2.5 rounded-lg text-[13px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                 style={{ color: 'var(--text-secondary)' }}
               >
-                <Award className="w-3.5 h-3.5" />
-                <span className="hidden xl:inline">Records</span>
+                <Award className="w-4 h-4" />
+                <span className="hidden 2xl:inline">Records</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setAnalyticsOpen(true)}
-                title="Analytics & Charts (A)"
-                className="row-hover inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                title="Analytics & Charts (A)" aria-label="Analytics"
+                className="row-hover inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-[13px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                 style={{ color: 'var(--text-secondary)' }}
               >
-                <BarChart3 className="w-3.5 h-3.5" />
+                <BarChart3 className="w-4 h-4" />
                 <span className="hidden lg:inline">Analytics</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setToolsOpen(true)}
-                title="Algorithms, Drill Trainer & Metronome (T)"
-                className="row-hover inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                title="Algorithms, Drill Trainer & Metronome (T)" aria-label="Tools"
+                className="row-hover inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-[13px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                 style={{ color: 'var(--text-secondary)' }}
               >
-                <Wrench className="w-3.5 h-3.5" />
+                <Wrench className="w-4 h-4" />
                 <span className="hidden lg:inline">Tools</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setShortcutsOpen(true)}
-                title="Keyboard Shortcuts (?)"
-                className="row-hover hidden sm:inline-flex p-1.5 rounded-lg cursor-pointer"
+                title="Keyboard Shortcuts (?)" aria-label="Keyboard Shortcuts (?)"
+                className="row-hover hidden sm:inline-flex items-center justify-center h-9 w-9 rounded-lg cursor-pointer"
                 style={{ color: 'var(--text-secondary)' }}
               >
-                <Keyboard className="w-3.5 h-3.5" />
+                <Keyboard className="w-4 h-4" />
               </button>
 
               <button
                 type="button"
                 onClick={() => setSettingsOpen(true)}
-                title="Settings (S)"
-                className="row-hover p-1.5 rounded-lg cursor-pointer"
+                title="Settings (S)" aria-label="Settings (S)"
+                className="row-hover inline-flex items-center justify-center h-9 w-9 rounded-lg cursor-pointer"
                 style={{ color: 'var(--text-secondary)' }}
               >
-                <SettingsIcon className="w-3.5 h-3.5" />
+                <SettingsIcon className="w-4 h-4" />
               </button>
             </div>
 
@@ -1237,14 +1244,14 @@ export function App() {
               <button
                 type="button"
                 onClick={promptInstall}
-                title="Install Kyube Timer as offline app"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer"
+                title="Install Kyube Timer as offline app" aria-label="Install app"
+                className="inline-flex items-center justify-center gap-1.5 h-10 min-w-10 px-3 rounded-xl text-[13px] font-bold cursor-pointer"
                 style={{
                   backgroundColor: 'var(--accent)',
                   color: 'var(--accent-fg)',
                 }}
               >
-                <Download className="w-3.5 h-3.5" />
+                <Download className="w-4 h-4" />
                 <span className="hidden sm:inline">Install</span>
               </button>
             )}
@@ -1356,7 +1363,7 @@ export function App() {
                 <h3 className="text-sm font-bold" style={{ color: 'var(--text)' }}>
                   {puzzleMeta.name} — Interactive Scramble Inspector
                 </h3>
-                <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
                   {settings.previewMode === '3d' && canUse3D
                     ? 'Drag cube to rotate in 3D • Double-click to reset angle'
                     : 'Standard WCA orientation: White Top (U), Green Front (F)'}
@@ -1368,7 +1375,7 @@ export function App() {
                     type="button"
                     onClick={() => setPreviewAutoOrbit((o) => !o)}
                     title="Toggle 3D Auto-Orbit Turntable"
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer"
                     style={{
                       backgroundColor: previewAutoOrbit ? 'var(--accent-soft)' : 'var(--surface)',
                       color: previewAutoOrbit ? 'var(--accent)' : 'var(--text-secondary)',
@@ -1381,7 +1388,7 @@ export function App() {
                 )}
                 {canUse3D && (
                   <div
-                    className="inline-flex rounded-xl p-0.5 text-[11px] font-bold"
+                    className="inline-flex rounded-xl p-0.5 text-xs font-bold"
                     style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}
                   >
                     {(['3d', '2d'] as const).map((m) => (
@@ -1400,7 +1407,7 @@ export function App() {
                     ))}
                   </div>
                 )}
-                <button
+                <button aria-label="Close scramble inspector"
                   type="button"
                   onClick={() => {
                     setPreviewExpanded(false);
@@ -1440,7 +1447,7 @@ export function App() {
                         setPreviewPlaying(false);
                         setPreviewStep(0);
                       }}
-                      title="Reset to solved"
+                      title="Reset to solved" aria-label="Reset to solved"
                       className="p-1.5 rounded-lg cursor-pointer"
                       style={{ backgroundColor: 'var(--surface)', color: 'var(--text-secondary)' }}
                     >
@@ -1452,7 +1459,7 @@ export function App() {
                         setPreviewPlaying(false);
                         setPreviewStep((s) => Math.max(0, (s ?? scrambleTokens.length) - 1));
                       }}
-                      title="Previous move"
+                      title="Previous move" aria-label="Previous move"
                       className="p-1.5 rounded-lg cursor-pointer"
                       style={{ backgroundColor: 'var(--surface)', color: 'var(--text-secondary)' }}
                     >
@@ -1480,7 +1487,7 @@ export function App() {
                           Math.min(scrambleTokens.length, (s ?? scrambleTokens.length) + 1)
                         );
                       }}
-                      title="Next move"
+                      title="Next move" aria-label="Next move"
                       className="p-1.5 rounded-lg cursor-pointer"
                       style={{ backgroundColor: 'var(--surface)', color: 'var(--text-secondary)' }}
                     >
@@ -1492,7 +1499,7 @@ export function App() {
                         setPreviewPlaying(false);
                         setPreviewStep(scrambleTokens.length);
                       }}
-                      title="Jump to final scrambled state"
+                      title="Jump to final scrambled state" aria-label="Jump to final scrambled state"
                       className="p-1.5 rounded-lg cursor-pointer"
                       style={{ backgroundColor: 'var(--surface)', color: 'var(--text-secondary)' }}
                     >
@@ -1510,7 +1517,7 @@ export function App() {
                           key={sp}
                           type="button"
                           onClick={() => setPreviewSpeed(sp)}
-                          className="px-2 py-0.5 rounded font-mono-timer text-[11px] font-bold cursor-pointer"
+                          className="px-2 py-0.5 rounded font-mono-timer text-xs font-bold cursor-pointer"
                           style={{
                             backgroundColor: previewSpeed === sp ? 'var(--accent-soft)' : 'transparent',
                             color: previewSpeed === sp ? 'var(--accent)' : 'var(--text-muted)',

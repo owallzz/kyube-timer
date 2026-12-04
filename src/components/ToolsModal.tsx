@@ -376,7 +376,7 @@ export function ToolsModal({
             </div>
           </div>
 
-          <button
+          <button aria-label="Close"
             type="button"
             onClick={onClose}
             className="p-2 rounded-xl cursor-pointer"
@@ -532,13 +532,13 @@ export function ToolsModal({
                             type="button"
                             onClick={() => cycleMastery(entry.id)}
                             title="Click to cycle mastery status"
-                            className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full shrink-0 cursor-pointer"
+                            className="text-xs font-bold uppercase px-2 py-0.5 rounded-full shrink-0 cursor-pointer"
                             style={{
                               backgroundColor:
                                 status === 'mastered'
-                                  ? 'rgba(16,185,129,0.16)'
+                                  ? 'color-mix(in srgb, var(--ready) 16%, transparent)'
                                   : status === 'learning'
-                                    ? 'rgba(245,158,11,0.16)'
+                                    ? 'color-mix(in srgb, var(--warn) 16%, transparent)'
                                     : 'var(--bg-subtle)',
                               color:
                                 status === 'mastered'
@@ -558,12 +558,12 @@ export function ToolsModal({
                           {entry.alg}
                         </p>
                         <div className="flex items-center justify-between gap-2 mt-1">
-                          <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                          <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
                             {entry.subGroup}
                             {entry.notes ? ` • ${entry.notes}` : ''}
                           </span>
                           {avgMs !== null && (
-                            <span className="font-mono-timer text-[10px] font-semibold" style={{ color: 'var(--ready)' }}>
+                            <span className="font-mono-timer text-xs font-semibold" style={{ color: 'var(--ready)' }}>
                               avg {formatTime(avgMs, 2)}s
                             </span>
                           )}
@@ -575,7 +575,7 @@ export function ToolsModal({
                               onPracticeAlgorithm(entry);
                               onClose();
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
                             style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
                           >
                             <Play className="w-3 h-3" />
@@ -588,7 +588,7 @@ export function ToolsModal({
                               setCopiedId(entry.id);
                               setTimeout(() => setCopiedId(null), 1300);
                             }}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs cursor-pointer"
                             style={{ color: 'var(--text-secondary)' }}
                           >
                             {copiedId === entry.id ? (
@@ -648,7 +648,7 @@ export function ToolsModal({
                   <span>Prioritizes Learning cases automatically</span>
                 </div>
 
-                <div className="text-[11px] font-bold uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>
+                <div className="text-xs font-bold uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>
                   Apply Setup Scramble (with random AUF)
                 </div>
 
@@ -664,7 +664,7 @@ export function ToolsModal({
                   className="py-5 rounded-2xl cursor-pointer select-none transition-colors"
                   style={{
                     backgroundColor:
-                      drillPhase === 'running' ? 'rgba(16,185,129,0.12)' : 'var(--bg-subtle)',
+                      drillPhase === 'running' ? 'color-mix(in srgb, var(--ready) 12%, transparent)' : 'var(--bg-subtle)',
                     border:
                       drillPhase === 'running'
                         ? '1px solid var(--ready)'
@@ -776,11 +776,11 @@ export function ToolsModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="rounded-2xl p-4 space-y-2" style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}>
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                    <span className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
                       Edge Letter Pairs ({bldMemo.edgeLetters.length})
                     </span>
                     {bldMemo.flippedEdgesCount > 0 && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: 'rgba(245,158,11,0.16)', color: 'var(--warn)' }}>
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: 'color-mix(in srgb, var(--warn) 16%, transparent)', color: 'var(--warn)' }}>
                         {bldMemo.flippedEdgesCount} flipped
                       </span>
                     )}
@@ -804,11 +804,11 @@ export function ToolsModal({
 
                 <div className="rounded-2xl p-4 space-y-2" style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}>
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                    <span className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
                       Corner Letter Pairs ({bldMemo.cornerLetters.length})
                     </span>
                     {bldMemo.twistedCornersCount > 0 && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: 'rgba(245,158,11,0.16)', color: 'var(--warn)' }}>
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: 'color-mix(in srgb, var(--warn) 16%, transparent)', color: 'var(--warn)' }}>
                         {bldMemo.twistedCornersCount} twisted
                       </span>
                     )}
@@ -821,7 +821,7 @@ export function ToolsModal({
                         <span
                           key={i}
                           className="px-2.5 py-1 rounded-lg font-mono-timer text-sm font-bold"
-                          style={{ backgroundColor: 'rgba(16,185,129,0.15)', color: 'var(--ready)' }}
+                          style={{ backgroundColor: 'color-mix(in srgb, var(--ready) 15%, transparent)', color: 'var(--ready)' }}
                         >
                           {pair}
                         </span>
@@ -920,7 +920,7 @@ export function ToolsModal({
                   onClick={() => onSetMetronome(!metroRunning, metroBpm)}
                   className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl text-sm font-bold cursor-pointer"
                   style={{
-                    backgroundColor: metroRunning ? 'rgba(244,63,94,0.18)' : 'var(--accent)',
+                    backgroundColor: metroRunning ? 'color-mix(in srgb, var(--danger) 18%, transparent)' : 'var(--accent)',
                     color: metroRunning ? 'var(--danger)' : 'var(--accent-fg)',
                   }}
                 >
@@ -946,7 +946,7 @@ export function ToolsModal({
                   type="checkbox"
                   checked={accentEvery === 4}
                   onChange={(e) => setAccentEvery(e.target.checked ? 4 : 0)}
-                  className="accent-violet-500"
+                 
                 />
                 <span>Accent every 4th beat (runs in background while solving)</span>
               </label>

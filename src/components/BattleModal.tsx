@@ -342,13 +342,13 @@ export function BattleModal({
             <button
               type="button"
               onClick={resetMatch}
-              title="Reset match"
+              title="Reset match" aria-label="Reset match"
               className="p-2 rounded-xl cursor-pointer"
               style={{ backgroundColor: 'var(--surface)', color: 'var(--text-secondary)' }}
             >
               <RotateCcw className="w-4 h-4" />
             </button>
-            <button
+            <button aria-label="Close"
               type="button"
               onClick={onClose}
               className="p-2 rounded-xl cursor-pointer"
@@ -398,8 +398,8 @@ export function BattleModal({
             <div
               className="animate-pop-in rounded-2xl p-4 flex items-center justify-between gap-3"
               style={{
-                backgroundColor: 'rgba(251,191,36,0.14)',
-                border: '1px solid rgba(251,191,36,0.45)',
+                backgroundColor: 'color-mix(in srgb, var(--gold) 14%, transparent)',
+                border: '1px solid color-mix(in srgb, var(--gold) 45%, transparent)',
               }}
             >
               <div className="flex items-center gap-2.5">
@@ -460,9 +460,9 @@ export function BattleModal({
                 style={{
                   backgroundColor:
                     pl.phase === 'ready'
-                      ? 'rgba(16,185,129,0.14)'
+                      ? 'color-mix(in srgb, var(--ready) 14%, transparent)'
                       : pl.phase === 'holding'
-                        ? 'rgba(245,158,11,0.12)'
+                        ? 'color-mix(in srgb, var(--warn) 12%, transparent)'
                         : 'var(--surface)',
                   border: pl.wonRound
                     ? '2px solid var(--ready)'
@@ -516,7 +516,7 @@ export function BattleModal({
                   )}
                 </div>
 
-                <div className="text-[11px] text-center" style={{ color: 'var(--text-muted)' }}>
+                <div className="text-xs text-center" style={{ color: 'var(--text-muted)' }}>
                   {pl.phase === 'ready'
                     ? 'Release to Go!'
                     : pl.phase === 'running'
@@ -533,7 +533,7 @@ export function BattleModal({
               className="rounded-2xl p-3.5"
               style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}
             >
-              <div className="text-[10px] font-bold uppercase tracking-wider mb-2" style={{ color: 'var(--text-muted)' }}>
+              <div className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: 'var(--text-muted)' }}>
                 Round Log
               </div>
               <div className="space-y-1 max-h-36 overflow-y-auto text-xs font-mono-timer">

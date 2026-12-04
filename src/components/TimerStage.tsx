@@ -647,11 +647,11 @@ export function TimerStage({
         style={{
           background:
             phase === 'ready'
-              ? 'radial-gradient(circle at 50% 45%, rgba(16,185,129,0.20), transparent 56%)'
+              ? 'radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--ready) 20%, transparent), transparent 56%)'
               : phase === 'holding'
-                ? 'radial-gradient(circle at 50% 45%, rgba(245,158,11,0.16), transparent 54%)'
+                ? 'radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--warn) 16%, transparent), transparent 54%)'
                 : phase === 'inspecting'
-                  ? 'radial-gradient(circle at 50% 45%, rgba(251,191,36,0.12), transparent 54%)'
+                  ? 'radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--gold) 12%, transparent), transparent 54%)'
                   : 'radial-gradient(circle at 50% 45%, var(--timer-glow), transparent 58%)',
         }}
       />
@@ -689,7 +689,7 @@ export function TimerStage({
           {phase === 'inspecting' && (
             <div
               className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider"
-              style={{ backgroundColor: 'rgba(245,158,11,0.15)', color: 'var(--warn)' }}
+              style={{ backgroundColor: 'color-mix(in srgb, var(--warn) 15%, transparent)', color: 'var(--warn)' }}
             >
               <span>WCA Inspection</span>
               <span className="opacity-60">•</span>
@@ -730,7 +730,7 @@ export function TimerStage({
           {(phase === 'idle' || phase === 'stopped') && isLastPB && settings.inputMode === 'timer' && (
             <div
               className="animate-pop-in inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold tracking-wide"
-              style={{ backgroundColor: 'rgba(251,191,36,0.16)', color: '#fbbf24' }}
+              style={{ backgroundColor: 'color-mix(in srgb, var(--gold) 16%, transparent)', color: 'var(--gold)' }}
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>Personal Best Single!</span>
@@ -744,7 +744,7 @@ export function TimerStage({
                 className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-mono-timer font-semibold"
                 style={{
                   backgroundColor:
-                    targetDelta <= 0 ? 'rgba(16,185,129,0.14)' : 'rgba(244,63,94,0.14)',
+                    targetDelta <= 0 ? 'color-mix(in srgb, var(--ready) 14%, transparent)' : 'color-mix(in srgb, var(--danger) 14%, transparent)',
                   color: targetDelta <= 0 ? 'var(--ready)' : 'var(--danger)',
                 }}
               >
@@ -828,9 +828,10 @@ export function TimerStage({
             >
               <div
                 key={phase === 'holding' ? 'arming' : phase}
-                className="h-full rounded-full"
+                className="h-full w-full rounded-full motion-essential"
                 style={{
-                  width: phase === 'ready' ? '100%' : phase === 'holding' ? '100%' : '0%',
+                  transformOrigin: 'left center',
+                  transform: phase === 'ready' || phase === 'holding' ? 'scaleX(1)' : 'scaleX(0)',
                   backgroundColor: phase === 'ready' ? 'var(--ready)' : 'var(--holding)',
                   animation:
                     phase === 'holding' && settings.holdDelay > 0
@@ -863,7 +864,7 @@ export function TimerStage({
                   <strong style={{ color: 'var(--text)' }}>{formatTime(segMs, settings.decimals)}</strong>
                   {delta !== null && (
                     <span
-                      className="text-[10px] font-bold"
+                      className="text-xs font-bold"
                       style={{ color: delta <= 0 ? 'var(--ready)' : 'var(--danger)' }}
                     >
                       ({formatDelta(delta, 2)})
@@ -894,7 +895,7 @@ export function TimerStage({
                 title="Toggle +2 penalty (Alt+2)"
                 className="px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer"
                 style={{
-                  backgroundColor: lastSolve.penalty === '+2' ? 'rgba(245,158,11,0.2)' : 'transparent',
+                  backgroundColor: lastSolve.penalty === '+2' ? 'color-mix(in srgb, var(--warn) 20%, transparent)' : 'transparent',
                   color: lastSolve.penalty === '+2' ? 'var(--warn)' : 'var(--text-secondary)',
                 }}
               >
@@ -906,7 +907,7 @@ export function TimerStage({
                 title="Toggle DNF (Alt+D)"
                 className="px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer"
                 style={{
-                  backgroundColor: lastSolve.penalty === 'DNF' ? 'rgba(244,63,94,0.2)' : 'transparent',
+                  backgroundColor: lastSolve.penalty === 'DNF' ? 'color-mix(in srgb, var(--danger) 20%, transparent)' : 'transparent',
                   color: lastSolve.penalty === 'DNF' ? 'var(--danger)' : 'var(--text-secondary)',
                 }}
               >
@@ -926,7 +927,7 @@ export function TimerStage({
               <button
                 type="button"
                 onClick={onDeleteLastSolve}
-                title="Delete last solve (Alt+Z)"
+                title="Delete last solve (Alt+Z)" aria-label="Delete last solve (Alt+Z)"
                 className="p-1.5 rounded-full transition-colors hover:opacity-100 opacity-75 cursor-pointer"
                 style={{ color: 'var(--danger)' }}
               >
@@ -958,7 +959,7 @@ export function TimerStage({
                 return (
                   <span
                     key={i}
-                    className="px-2 py-0.5 rounded-md text-[11px] font-mono-timer"
+                    className="px-2 py-0.5 rounded-md text-xs font-mono-timer"
                     style={{
                       backgroundColor: 'var(--surface)',
                       border: '1px solid var(--border)',
@@ -991,8 +992,8 @@ export function TimerStage({
                   style={{
                     backgroundColor: down
                       ? phase === 'ready'
-                        ? 'rgba(16,185,129,0.22)'
-                        : 'rgba(245,158,11,0.18)'
+                        ? 'color-mix(in srgb, var(--ready) 22%, transparent)'
+                        : 'color-mix(in srgb, var(--warn) 18%, transparent)'
                       : 'var(--surface)',
                     border: down
                       ? `2px solid ${phase === 'ready' ? 'var(--ready)' : 'var(--holding)'}`
@@ -1011,7 +1012,7 @@ export function TimerStage({
                     }}
                   />
                   <span
-                    className="text-[10px] font-bold uppercase tracking-widest"
+                    className="text-xs font-bold uppercase tracking-widest"
                     style={{ color: down ? 'var(--text)' : 'var(--text-muted)' }}
                   >
                     {side} pad
@@ -1127,7 +1128,7 @@ export function TimerStage({
                     type="button"
                     onClick={onTogglePreviewMode}
                     title={`Switch to ${settings.previewMode === '3d' ? '2D Net' : '3D Cube'}`}
-                    className="px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase opacity-75 hover:opacity-100 transition-opacity cursor-pointer"
+                    className="px-1.5 py-0.5 rounded-md text-xs font-bold uppercase opacity-75 hover:opacity-100 transition-opacity cursor-pointer"
                     style={{
                       backgroundColor: 'var(--bg)',
                       border: '1px solid var(--border)',
@@ -1140,7 +1141,7 @@ export function TimerStage({
                 <button
                   type="button"
                   onClick={onExpandPreview}
-                  title="Expand interactive scramble view"
+                  title="Expand interactive scramble view" aria-label="Expand interactive scramble view"
                   className="p-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                   style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
                 >
@@ -1155,7 +1156,7 @@ export function TimerStage({
       {/* Cancel active solve hint in focus mode */}
       {phase === 'running' && (
         <div
-          className="pointer-events-none absolute bottom-4 text-[11px] font-medium opacity-35 flex items-center gap-1.5"
+          className="pointer-events-none absolute bottom-4 text-xs font-medium opacity-35 flex items-center gap-1.5"
           style={{ color: 'var(--text-secondary)' }}
         >
           <RotateCcw className="w-3 h-3" />
@@ -1181,14 +1182,14 @@ function QuickStatPill({
 }) {
   const inner = (
     <>
-      <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+      <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
         {label}
       </span>
       <span className="font-mono-timer text-sm sm:text-base font-bold leading-tight" style={{ color: 'var(--text)' }}>
         {value}
       </span>
       {sub && (
-        <span className="font-mono-timer text-[10px] leading-tight" style={{ color: 'var(--text-secondary)' }}>
+        <span className="font-mono-timer text-xs leading-tight" style={{ color: 'var(--text-secondary)' }}>
           {sub}
         </span>
       )}
