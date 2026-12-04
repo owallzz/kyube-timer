@@ -85,7 +85,7 @@ export function ScrambleQueueModal({
               </p>
             </div>
           </div>
-          <button
+          <button aria-label="Close"
             type="button"
             onClick={onClose}
             className="p-2 rounded-xl cursor-pointer"

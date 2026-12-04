@@ -265,7 +265,7 @@ export function AnalyticsModal({
               <Download className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">CSV</span>
             </button>
-            <button
+            <button aria-label="Close"
               type="button"
               onClick={onClose}
               className="p-2 rounded-xl cursor-pointer"
@@ -316,7 +316,7 @@ export function AnalyticsModal({
                 <h3 className="text-sm font-bold" style={{ color: 'var(--text)' }}>
                   Solve Progression
                 </h3>
-                <div className="hidden sm:flex items-center gap-3 ml-3 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                <div className="hidden sm:flex items-center gap-3 ml-3 text-xs" style={{ color: 'var(--text-secondary)' }}>
                   <span className="inline-flex items-center gap-1">
                     <span className="w-2.5 h-0.5 rounded-full bg-slate-400/70 inline-block" /> Single
                   </span>
@@ -403,7 +403,7 @@ export function AnalyticsModal({
                         y1={yOf(settings.targetTimeMs)}
                         x2={W - padR}
                         y2={yOf(settings.targetTimeMs)}
-                        stroke="#fbbf24"
+                        stroke="var(--gold)"
                         strokeWidth={1.3}
                         strokeDasharray="5 4"
                         opacity={0.7}
@@ -413,7 +413,7 @@ export function AnalyticsModal({
                         y={yOf(settings.targetTimeMs) - 5}
                         textAnchor="end"
                         fontSize="9.5"
-                        fill="#fbbf24"
+                        fill="var(--gold)"
                       >
                         Goal {formatTime(settings.targetTimeMs, settings.decimals)}
                       </text>
@@ -444,7 +444,7 @@ export function AnalyticsModal({
                   <path
                     d={ao12Path}
                     fill="none"
-                    stroke="#10b981"
+                    stroke="var(--ready)"
                     strokeWidth={2.3}
                     strokeLinejoin="round"
                     strokeLinecap="round"
@@ -461,7 +461,7 @@ export function AnalyticsModal({
                             cx={x}
                             cy={yOf(p.time)}
                             r={hoveredIdx === idx ? 5 : isPB ? 4.5 : chartData.length <= 40 ? 2.5 : 1.5}
-                            fill={isPB ? '#fbbf24' : hoveredIdx === idx ? 'var(--accent)' : 'var(--text-secondary)'}
+                            fill={isPB ? 'var(--gold)' : hoveredIdx === idx ? 'var(--accent)' : 'var(--text-secondary)'}
                           />
                         )}
                         {/* Invisible clickable hover column */}
@@ -523,12 +523,12 @@ export function AnalyticsModal({
                       )}
                     </div>
                   ) : (
-                    <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                    <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
                       Hover or click any point to inspect that solve
                     </span>
                   )}
                   {targetHitRate !== null && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-400">
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-400">
                       <Target className="w-3 h-3" /> {targetHitRate}% sub-goal
                     </span>
                   )}
@@ -560,7 +560,7 @@ export function AnalyticsModal({
                     const pct = Math.max(4, (b.count / maxHistCount) * 100);
                     return (
                       <div key={i} className="grid grid-cols-[4.5rem_1fr_2.25rem] items-center gap-2 text-xs">
-                        <span className="font-mono-timer text-[11px] text-right" style={{ color: 'var(--text-secondary)' }}>
+                        <span className="font-mono-timer text-xs text-right" style={{ color: 'var(--text-secondary)' }}>
                           {b.label}+
                         </span>
                         <div
@@ -576,7 +576,7 @@ export function AnalyticsModal({
                             }}
                           />
                         </div>
-                        <span className="font-mono-timer text-[11px] font-semibold" style={{ color: 'var(--text)' }}>
+                        <span className="font-mono-timer text-xs font-semibold" style={{ color: 'var(--text)' }}>
                           {b.count}
                         </span>
                       </div>
@@ -599,7 +599,7 @@ export function AnalyticsModal({
               </h3>
               <div className="space-y-2 text-xs">
                 <div
-                  className="grid grid-cols-3 font-bold uppercase text-[10px] tracking-wider pb-1.5"
+                  className="grid grid-cols-3 font-bold uppercase text-xs tracking-wider pb-1.5"
                   style={{ color: 'var(--text-muted)', borderBottom: '1px solid var(--border)' }}
                 >
                   <span>Average</span>
@@ -723,12 +723,12 @@ export function AnalyticsModal({
                       style={{ backgroundColor: phaseColors[i % phaseColors.length] }}
                     />
                     <div>
-                      <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                      <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
                         {ph.label}
                       </div>
                       <div className="font-mono-timer text-sm font-bold" style={{ color: 'var(--text)' }}>
                         {formatTime(ph.ms, settings.decimals)}{' '}
-                        <span className="text-[10px] font-normal opacity-65">({ph.pct.toFixed(0)}%)</span>
+                        <span className="text-xs font-normal opacity-65">({ph.pct.toFixed(0)}%)</span>
                       </div>
                     </div>
                   </div>
@@ -761,7 +761,7 @@ function KpiCard({
         border: '1px solid var(--border)',
       }}
     >
-      <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+      <div className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
         {label}
       </div>
       <div
@@ -771,7 +771,7 @@ function KpiCard({
         {value}
       </div>
       {sub && (
-        <div className="text-[11px] font-mono-timer mt-0.5 truncate" style={{ color: 'var(--text-secondary)' }}>
+        <div className="text-xs font-mono-timer mt-0.5 truncate" style={{ color: 'var(--text-secondary)' }}>
           {sub}
         </div>
       )}

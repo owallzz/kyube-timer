@@ -47,7 +47,7 @@ export function RecordsModal({ open, sessions, settings, onClose }: RecordsModal
           <div className="flex items-center gap-2.5">
             <div
               className="p-2 rounded-xl"
-              style={{ backgroundColor: 'rgba(251,191,36,0.16)', color: '#fbbf24' }}
+              style={{ backgroundColor: 'color-mix(in srgb, var(--gold) 16%, transparent)', color: 'var(--gold)' }}
             >
               <Award className="w-4 h-4" />
             </div>
@@ -60,7 +60,7 @@ export function RecordsModal({ open, sessions, settings, onClose }: RecordsModal
               </p>
             </div>
           </div>
-          <button
+          <button aria-label="Close"
             type="button"
             onClick={onClose}
             className="p-2 rounded-xl cursor-pointer"
@@ -117,7 +117,7 @@ export function RecordsModal({ open, sessions, settings, onClose }: RecordsModal
                   3x3x3 Sub-X Milestones
                 </h3>
               </div>
-              <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+              <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
                 Gold = Ao5 unlocked • Accent = Single unlocked
               </span>
             </div>
@@ -130,13 +130,13 @@ export function RecordsModal({ open, sessions, settings, onClose }: RecordsModal
                   style={{
                     backgroundColor:
                       m.achievedBy === 'ao5'
-                        ? 'rgba(251,191,36,0.14)'
+                        ? 'color-mix(in srgb, var(--gold) 14%, transparent)'
                         : m.achievedBy === 'single'
                           ? 'var(--accent-soft)'
                           : 'var(--bg-subtle)',
                     border:
                       m.achievedBy === 'ao5'
-                        ? '1px solid rgba(251,191,36,0.45)'
+                        ? '1px solid color-mix(in srgb, var(--gold) 45%, transparent)'
                         : m.achievedBy === 'single'
                           ? '1px solid var(--accent)'
                           : '1px solid var(--border)',
@@ -147,14 +147,14 @@ export function RecordsModal({ open, sessions, settings, onClose }: RecordsModal
                     {m.achieved && (
                       <Sparkles
                         className="w-3 h-3"
-                        style={{ color: m.achievedBy === 'ao5' ? '#fbbf24' : 'var(--accent)' }}
+                        style={{ color: m.achievedBy === 'ao5' ? 'var(--gold)' : 'var(--accent)' }}
                       />
                     )}
                     <span className="font-mono-timer text-sm font-extrabold" style={{ color: 'var(--text)' }}>
                       {m.label}
                     </span>
                   </div>
-                  <span className="text-[10px] font-semibold mt-0.5 uppercase" style={{ color: 'var(--text-muted)' }}>
+                  <span className="text-xs font-semibold mt-0.5 uppercase" style={{ color: 'var(--text-muted)' }}>
                     {m.achievedBy === 'ao5'
                       ? 'Ao5 Mastered'
                       : m.achievedBy === 'single'
@@ -183,7 +183,7 @@ export function RecordsModal({ open, sessions, settings, onClose }: RecordsModal
               <table className="w-full text-xs min-w-[560px]">
                 <thead>
                   <tr
-                    className="text-[10px] uppercase tracking-wider text-left"
+                    className="text-xs uppercase tracking-wider text-left"
                     style={{ color: 'var(--text-muted)', borderBottom: '1px solid var(--border)' }}
                   >
                     <th className="pb-2 font-bold">Event</th>
@@ -256,17 +256,17 @@ function StatBox({
       className="rounded-2xl p-3.5"
       style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}
     >
-      <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+      <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
         <Icon className="w-3.5 h-3.5" />
         <span>{label}</span>
       </div>
       <div
         className="font-mono-timer text-2xl font-bold mt-1"
-        style={{ color: highlight ? '#fbbf24' : 'var(--text)' }}
+        style={{ color: highlight ? 'var(--gold)' : 'var(--text)' }}
       >
         {value}
       </div>
-      <div className="text-[11px] mt-0.5 truncate" style={{ color: 'var(--text-secondary)' }}>
+      <div className="text-xs mt-0.5 truncate" style={{ color: 'var(--text-secondary)' }}>
         {sub}
       </div>
     </div>

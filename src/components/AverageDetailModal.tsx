@@ -106,7 +106,7 @@ export function AverageDetailModal({
               <Award className="w-4 h-4" />
             </div>
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+              <div className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
                 {detail.label} • {puzzleMeta.shortName}
               </div>
               <div className="font-mono-timer text-2xl font-bold" style={{ color: 'var(--text)' }}>
@@ -114,7 +114,7 @@ export function AverageDetailModal({
               </div>
             </div>
           </div>
-          <button
+          <button aria-label="Close"
             type="button"
             onClick={onClose}
             className="p-2 rounded-xl cursor-pointer"
@@ -151,7 +151,7 @@ export function AverageDetailModal({
                 }}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="font-mono-timer text-[11px] w-7 shrink-0" style={{ color: 'var(--text-muted)' }}>
+                  <span className="font-mono-timer text-xs w-7 shrink-0" style={{ color: 'var(--text-muted)' }}>
                     {idx + 1}.
                   </span>
                   <span
@@ -169,10 +169,10 @@ export function AverageDetailModal({
                   </span>
                   {entry.trimmed && (
                     <span
-                      className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md shrink-0"
+                      className="text-xs font-bold uppercase px-1.5 py-0.5 rounded-md shrink-0"
                       style={{
                         backgroundColor:
-                          entry.trimmed === 'best' ? 'rgba(16,185,129,0.14)' : 'rgba(244,63,94,0.14)',
+                          entry.trimmed === 'best' ? 'color-mix(in srgb, var(--ready) 14%, transparent)' : 'color-mix(in srgb, var(--danger) 14%, transparent)',
                         color: entry.trimmed === 'best' ? 'var(--ready)' : 'var(--danger)',
                       }}
                     >
@@ -181,7 +181,7 @@ export function AverageDetailModal({
                   )}
                 </div>
                 <span
-                  className="font-mono-timer text-[11px] truncate max-w-[180px]"
+                  className="font-mono-timer text-xs truncate max-w-[180px]"
                   style={{ color: 'var(--text-muted)' }}
                 >
                   {entry.solve.scramble}

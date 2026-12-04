@@ -15,8 +15,8 @@ export default defineConfig({
         short_name: 'Kyube Timer',
         description:
           'WCA-standard speedcubing timer with real-time 2D scramble visualization, deep statistics, phase splits, metronome, and offline PWA support.',
-        theme_color: '#0b0d12',
-        background_color: '#0b0d12',
+        theme_color: '#0b0d11',
+        background_color: '#0b0d11',
         display: 'standalone',
         orientation: 'any',
         start_url: '/',

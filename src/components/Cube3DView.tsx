@@ -646,7 +646,7 @@ export function Cube3DView({
             setPitch(defaultPitch);
           }}
           title="Reset 3D camera angle"
-          className="absolute bottom-1.5 right-1.5 inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold cursor-pointer opacity-80 hover:opacity-100"
+          className="absolute bottom-1.5 right-1.5 inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold cursor-pointer opacity-80 hover:opacity-100"
           style={{
             backgroundColor: 'var(--bg-subtle)',
             border: '1px solid var(--border)',

@@ -12,26 +12,26 @@ export interface ThemeMeta {
 export const THEMES: ThemeMeta[] = [
   {
     id: 'obsidian',
-    name: 'Obsidian',
-    description: 'Studio dark slate with violet precision',
+    name: 'Graphite',
+    description: 'Flat graphite with teal focus',
     mode: 'dark',
-    swatches: ['#0b0d12', '#141824', '#8b5cf6'],
-    themeColor: '#0b0d12',
+    swatches: ['#0b0d11', '#151920', '#2dd4bf'],
+    themeColor: '#0b0d11',
   },
   {
     id: 'midnight',
     name: 'Midnight',
     description: 'Deep sapphire night with electric sky',
     mode: 'dark',
-    swatches: ['#070b14', '#10182b', '#38bdf8'],
-    themeColor: '#070b14',
+    swatches: ['#070b15', '#0f172a', '#38bdf8'],
+    themeColor: '#070b15',
   },
   {
     id: 'oled',
     name: 'OLED Pitch',
-    description: 'True black canvas with warm amber glow',
+    description: 'True black canvas with warm amber accent',
     mode: 'dark',
-    swatches: ['#000000', '#0e0e11', '#f59e0b'],
+    swatches: ['#000000', '#0c0c0f', '#f59e0b'],
     themeColor: '#000000',
   },
   {
@@ -39,8 +39,8 @@ export const THEMES: ThemeMeta[] = [
     name: 'Emerald Lab',
     description: 'Dark pine carbon with emerald accent',
     mode: 'dark',
-    swatches: ['#07100d', '#101d19', '#10b981'],
-    themeColor: '#07100d',
+    swatches: ['#060e0b', '#0f1d18', '#10b981'],
+    themeColor: '#060e0b',
   },
   {
     id: 'nordic',
@@ -55,8 +55,8 @@ export const THEMES: ThemeMeta[] = [
     name: 'Warm Paper',
     description: 'Soft sunlit parchment with amber ink',
     mode: 'light',
-    swatches: ['#f8f5ef', '#fffdf9', '#d97706'],
-    themeColor: '#f8f5ef',
+    swatches: ['#f7f3eb', '#fffdf8', '#b45309'],
+    themeColor: '#f7f3eb',
   },
 ];
 

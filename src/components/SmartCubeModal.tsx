@@ -339,7 +339,7 @@ export function SmartCubeModal({
             <div
               className="p-2 rounded-xl"
               style={{
-                backgroundColor: connected ? 'rgba(16,185,129,0.18)' : 'var(--accent-soft)',
+                backgroundColor: connected ? 'color-mix(in srgb, var(--ready) 18%, transparent)' : 'var(--accent-soft)',
                 color: connected ? 'var(--ready)' : 'var(--accent)',
               }}
             >
@@ -355,7 +355,7 @@ export function SmartCubeModal({
             </div>
           </div>
 
-          <button
+          <button aria-label="Close"
             type="button"
             onClick={onClose}
             className="p-2 rounded-xl cursor-pointer"
@@ -391,7 +391,7 @@ export function SmartCubeModal({
                       ? 'Simulated Smart Cube Demo Active'
                       : 'No Smart Cube Connected'}
                 </div>
-                <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
                   {!btSupported
                     ? 'Web Bluetooth requires Chrome, Edge, or Bluefy (iOS)'
                     : 'Pair your hardware cube or run a live simulated solve'}
@@ -405,7 +405,7 @@ export function SmartCubeModal({
                   type="button"
                   onClick={handleDisconnect}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
-                  style={{ backgroundColor: 'rgba(244,63,94,0.14)', color: 'var(--danger)' }}
+                  style={{ backgroundColor: 'color-mix(in srgb, var(--danger) 14%, transparent)', color: 'var(--danger)' }}
                 >
                   <WifiOff className="w-3.5 h-3.5" />
                   Disconnect
@@ -444,8 +444,8 @@ export function SmartCubeModal({
             <div
               className="rounded-xl px-3.5 py-2.5 text-xs"
               style={{
-                backgroundColor: 'rgba(244,63,94,0.14)',
-                border: '1px solid rgba(244,63,94,0.35)',
+                backgroundColor: 'color-mix(in srgb, var(--danger) 14%, transparent)',
+                border: '1px solid color-mix(in srgb, var(--danger) 35%, transparent)',
                 color: 'var(--danger)',
               }}
             >
@@ -460,15 +460,15 @@ export function SmartCubeModal({
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                <span className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
                   {phase === 'scrambling'
                     ? `Guided Scramble (${scrambleCursor}/${quarterTokens.length})`
                     : 'Active Scramble'}
                 </span>
                 {wrongMoveStack.length > 0 && (
                   <span
-                    className="text-[10px] font-mono-timer font-bold px-2 py-0.5 rounded-full"
-                    style={{ backgroundColor: 'rgba(244,63,94,0.18)', color: 'var(--danger)' }}
+                    className="text-xs font-mono-timer font-bold px-2 py-0.5 rounded-full"
+                    style={{ backgroundColor: 'color-mix(in srgb, var(--danger) 18%, transparent)', color: 'var(--danger)' }}
                   >
                     Undo: {wrongMoveStack[wrongMoveStack.length - 1]}
                   </span>
@@ -482,7 +482,7 @@ export function SmartCubeModal({
                     setGuidedScramble(nextGuided);
                     resetSolveState(scramble, !nextGuided, nextGuided);
                   }}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
                   style={{
                     backgroundColor: guidedScramble ? 'var(--accent-soft)' : 'var(--bg-subtle)',
                     color: guidedScramble ? 'var(--accent)' : 'var(--text-secondary)',
@@ -493,7 +493,7 @@ export function SmartCubeModal({
                 <button
                   type="button"
                   onClick={() => resetSolveState(undefined, !guidedScramble, guidedScramble)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold shrink-0 cursor-pointer"
                   style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text)' }}
                 >
                   <Shuffle className="w-3 h-3" />
@@ -515,7 +515,7 @@ export function SmartCubeModal({
                         backgroundColor: current
                           ? 'var(--accent-soft)'
                           : done
-                            ? 'rgba(16,185,129,0.14)'
+                            ? 'color-mix(in srgb, var(--ready) 14%, transparent)'
                             : 'transparent',
                         color: current
                           ? 'var(--accent)'
@@ -552,9 +552,9 @@ export function SmartCubeModal({
                 interactive
               />
               <span
-                className="absolute top-2.5 left-3 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase"
+                className="absolute top-2.5 left-3 px-2 py-0.5 rounded-full text-xs font-bold uppercase"
                 style={{
-                  backgroundColor: stage === 'solved' ? 'rgba(16,185,129,0.2)' : 'var(--bg-subtle)',
+                  backgroundColor: stage === 'solved' ? 'color-mix(in srgb, var(--ready) 20%, transparent)' : 'var(--bg-subtle)',
                   color: stage === 'solved' ? 'var(--ready)' : 'var(--text-secondary)',
                 }}
               >
@@ -614,7 +614,7 @@ export function SmartCubeModal({
                     className="rounded-xl p-2 text-center"
                     style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}
                   >
-                    <div className="text-[10px] font-bold uppercase" style={{ color: 'var(--text-muted)' }}>
+                    <div className="text-xs font-bold uppercase" style={{ color: 'var(--text-muted)' }}>
                       {label}
                     </div>
                     <div className="font-mono-timer text-xs font-bold mt-0.5" style={{ color: 'var(--text)' }}>
@@ -660,7 +660,7 @@ export function SmartCubeModal({
             className="rounded-2xl p-3.5"
             style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)' }}
           >
-            <div className="text-[10px] font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>
+            <div className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>
               Live Captured Move Stream
             </div>
             <div className="font-mono-timer text-xs leading-relaxed min-h-[2rem] select-text" style={{ color: 'var(--text-secondary)' }}>

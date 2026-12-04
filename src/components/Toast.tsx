@@ -19,7 +19,7 @@ export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
             className="animate-pop-in pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-2xl shadow-2xl"
             style={{
               backgroundColor: 'var(--surface-elevated)',
-              border: isPB ? '1px solid rgba(251,191,36,0.5)' : '1px solid var(--border-strong)',
+              border: isPB ? '1px solid color-mix(in srgb, var(--gold) 50%, transparent)' : '1px solid var(--border-strong)',
             }}
           >
             <div className="flex items-center gap-2.5 min-w-0">
@@ -29,7 +29,7 @@ export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
                   {t.title}
                 </div>
                 {t.description && (
-                  <div className="text-[11px] truncate mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                  <div className="text-xs truncate mt-0.5" style={{ color: 'var(--text-secondary)' }}>
                     {t.description}
                   </div>
                 )}
@@ -44,13 +44,13 @@ export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
                     t.onAction?.();
                     onDismiss(t.id);
                   }}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer"
                   style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
                 >
                   {t.actionLabel}
                 </button>
               )}
-              <button
+              <button aria-label="Dismiss notification"
                 type="button"
                 onClick={() => onDismiss(t.id)}
                 className="p-1 rounded-lg opacity-60 hover:opacity-100 cursor-pointer"

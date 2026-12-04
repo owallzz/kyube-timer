@@ -57,7 +57,7 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
               Keyboard Shortcuts
             </h2>
           </div>
-          <button
+          <button aria-label="Close"
             type="button"
             onClick={onClose}
             className="p-1.5 rounded-xl cursor-pointer"
@@ -77,7 +77,7 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
                 {desc}
               </span>
               <kbd
-                className="font-mono-timer text-[11px] font-bold px-2 py-1 rounded-lg shrink-0"
+                className="font-mono-timer text-xs font-bold px-2 py-1 rounded-lg shrink-0"
                 style={{
                   backgroundColor: 'var(--surface)',
                   border: '1px solid var(--border-strong)',

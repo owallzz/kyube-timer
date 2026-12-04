@@ -143,7 +143,7 @@ export function ScrambleBar({
               {CATEGORIES.map((cat) => (
                 <div key={cat} className="mb-2 last:mb-0">
                   <div
-                    className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest"
+                    className="px-2.5 py-1 text-xs font-bold uppercase tracking-widest"
                     style={{ color: 'var(--text-muted)' }}
                   >
                     {cat}
@@ -189,7 +189,7 @@ export function ScrambleBar({
             type="button"
             onClick={onPrevScramble}
             disabled={!canGoPrev}
-            title="Previous scramble (Alt+Left)"
+            title="Previous scramble (Alt+Left)" aria-label="Previous scramble (Alt+Left)"
             className="p-1.5 rounded-full transition-colors disabled:opacity-30 hover:opacity-100 opacity-75 cursor-pointer disabled:cursor-not-allowed"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
@@ -218,7 +218,7 @@ export function ScrambleBar({
           <button
             type="button"
             onClick={() => setEditing((e) => !e)}
-            title="Enter custom scramble"
+            title="Enter custom scramble" aria-label="Enter custom scramble"
             className="p-1.5 rounded-full transition-colors cursor-pointer"
             style={{ color: editing ? 'var(--accent)' : 'var(--text-secondary)' }}
           >
@@ -237,7 +237,7 @@ export function ScrambleBar({
             type="button"
             onClick={onOpenQueue}
             title="Scramble Queue & Batch Generator (Q)"
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer"
             style={{
               backgroundColor: queueRemaining > 0 ? 'var(--accent-soft)' : 'transparent',
               color: queueRemaining > 0 ? 'var(--accent)' : 'var(--text-secondary)',
@@ -254,10 +254,10 @@ export function ScrambleBar({
             type="button"
             onClick={() => setCrossOpen((o) => !o)}
             title="Compute optimal 3x3 White & Yellow cross solutions"
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer"
             style={{
-              backgroundColor: crossOpen ? 'rgba(251,191,36,0.18)' : 'var(--surface)',
-              color: crossOpen ? '#fbbf24' : 'var(--text-secondary)',
+              backgroundColor: crossOpen ? 'color-mix(in srgb, var(--gold) 18%, transparent)' : 'var(--surface)',
+              color: crossOpen ? 'var(--gold)' : 'var(--text-secondary)',
               border: '1px solid var(--border)',
             }}
           >
@@ -270,7 +270,7 @@ export function ScrambleBar({
           <button
             type="button"
             onClick={() => onSelectStepIndex(null)}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer"
             style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
           >
             <span>
@@ -301,7 +301,7 @@ export function ScrambleBar({
               color: 'var(--text)',
             }}
           />
-          <button
+          <button aria-label="Save custom scramble"
             type="button"
             onClick={handleSaveCustom}
             className="p-2 rounded-xl cursor-pointer"
@@ -309,7 +309,7 @@ export function ScrambleBar({
           >
             <Check className="w-4 h-4" />
           </button>
-          <button
+          <button aria-label="Cancel editing"
             type="button"
             onClick={() => setEditing(false)}
             className="p-2 rounded-xl cursor-pointer"
@@ -369,14 +369,14 @@ export function ScrambleBar({
       {crossOpen && crossSolutions && crossSolutions.length > 0 && (
         <div
           className="studio-card animate-pop-in mt-2.5 max-w-2xl mx-auto rounded-2xl px-4 py-3 text-xs space-y-2"
-          style={{ borderColor: 'rgba(251,191,36,0.35)' }}
+          style={{ borderColor: 'color-mix(in srgb, var(--gold) 35%, transparent)' }}
         >
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 font-bold uppercase text-[10px] tracking-wider" style={{ color: '#fbbf24' }}>
+            <div className="flex items-center gap-1.5 font-bold uppercase text-xs tracking-wider" style={{ color: 'var(--gold)' }}>
               <Lightbulb className="w-3.5 h-3.5" />
               <span>Color-Neutral Optimal Cross (Hold Cross on Bottom)</span>
             </div>
-            <button
+            <button aria-label="Close cross hints"
               type="button"
               onClick={() => setCrossOpen(false)}
               className="p-1 rounded-lg opacity-65 hover:opacity-100 cursor-pointer"
@@ -392,8 +392,8 @@ export function ScrambleBar({
                   key={sol.face}
                   className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl"
                   style={{
-                    backgroundColor: idx === 0 ? 'rgba(16,185,129,0.12)' : 'var(--bg-subtle)',
-                    border: idx === 0 ? '1px solid rgba(16,185,129,0.35)' : '1px solid var(--border)',
+                    backgroundColor: idx === 0 ? 'color-mix(in srgb, var(--ready) 12%, transparent)' : 'var(--bg-subtle)',
+                    border: idx === 0 ? '1px solid color-mix(in srgb, var(--ready) 35%, transparent)' : '1px solid var(--border)',
                   }}
                 >
                   <span

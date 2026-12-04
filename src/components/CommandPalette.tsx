@@ -329,7 +329,7 @@ export function CommandPalette({
             style={{ color: 'var(--text)' }}
           />
           <kbd
-            className="font-mono-timer text-[10px] px-1.5 py-0.5 rounded-md"
+            className="font-mono-timer text-xs px-1.5 py-0.5 rounded-md"
             style={{ backgroundColor: 'var(--surface)', color: 'var(--text-muted)' }}
           >
             ESC
@@ -364,7 +364,7 @@ export function CommandPalette({
                     <Icon className="w-3.5 h-3.5 shrink-0 opacity-80" />
                     <span className="font-medium truncate">{item.label}</span>
                   </div>
-                  <span className="text-[10px] font-semibold opacity-60 shrink-0">
+                  <span className="text-xs font-semibold opacity-60 shrink-0">
                     {item.category}
                   </span>
                 </button>
