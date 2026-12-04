@@ -75,8 +75,9 @@ jobs:
 
       # Full release build + bundling (no signing, no publishing) so bundle
       # config problems surface on PRs rather than on the first release tag.
+      # Updater artifacts need the private signing key, which CI doesn't have.
       - name: Build desktop app
-        run: bun run tauri build --ci
+        run: bun run tauri build --ci --config src-tauri/tauri.no-updater.conf.json
 
       - name: Upload bundles
         uses: actions/upload-artifact@v4

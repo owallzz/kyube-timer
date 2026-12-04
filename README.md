@@ -40,6 +40,17 @@ bun run tauri:icon   # Regenerate src-tauri/icons/ from assets/icon.svg
 
 The PWA service worker is not registered inside the desktop app (`src/lib/platform.ts` → `isTauri()`); assets ship inside the binary and updates come through new releases.
 
+### Auto-updates
+
+The desktop app updates itself with [`tauri-plugin-updater`](https://v2.tauri.app/plugin/updater/) (`src/lib/desktopUpdater.ts`):
+
+- About 8 seconds after launch, and then every 6 hours, it fetches `latest.json` from the **latest published, non-pre-release** GitHub Release (`releases/latest/download/latest.json`). Pre-releases (RCs) are never offered as updates.
+- When a newer version exists, a toast offers **Install & restart**. Nothing installs until the user clicks it. Users can also run **Check for Updates** from the `Ctrl+K` palette.
+- Every update is verified against the public key in `src-tauri/tauri.conf.json` (`plugins.updater.pubkey`) before it is installed.
+- Updates work for the macOS `.app`, the Windows installer (NSIS, passive mode) and the Linux **AppImage**. The `.deb` and `.rpm` packages don't self-update; users reinstall them from the release.
+
+The release workflow signs update bundles and uploads `latest.json` when the `TAURI_SIGNING_PRIVATE_KEY` secret is set. Without that secret it still builds, but publishes no update manifest. **Keep the private key safe:** if it is lost, existing installs can never verify another update, and users have to reinstall by hand. To rotate the key, generate a new pair with `bun run tauri signer generate -w ~/.tauri/kyube-timer-updater.key`, put the new `.pub` contents into `plugins.updater.pubkey`, and update both secrets.
+
 ### Webview limitations
 
 The desktop app runs in the OS webview (WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux), not Chrome, so some browser features differ from the web app:
@@ -77,6 +88,8 @@ Signing is optional. Without these repository secrets the bundles are unsigned (
 | `APPLE_TEAM_ID` | Apple Developer Team ID |
 | `WINDOWS_CERTIFICATE` | Base64 of the Authenticode code-signing `.pfx` |
 | `WINDOWS_CERTIFICATE_PASSWORD` | Password of that `.pfx` |
+| `TAURI_SIGNING_PRIVATE_KEY` | Contents of the updater private key (`~/.tauri/kyube-timer-updater.key`). Needed for auto-updates (`latest.json` and `.sig` files) |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Password of that key |
 
 macOS signing turns on when `APPLE_CERTIFICATE` is set; notarization also needs all three of `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`. Windows signing turns on when `WINDOWS_CERTIFICATE` is set (the certificate is imported on the runner and passed to Tauri by thumbprint, timestamped via DigiCert).
 

@@ -1,7 +1,8 @@
 //! Tauri v2 desktop shell for Kyube Timer.
 //!
 //! The whole app is the Vite-built web frontend in `../dist`; this crate only
-//! hosts it in the platform webview (WebView2 / WKWebView / WebKitGTK).
+//! hosts it in the platform webview (WebView2 / WKWebView / WebKitGTK) and
+//! provides the auto-updater (checked from `src/lib/desktopUpdater.ts`).
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -13,6 +14,12 @@ pub fn run() {
                         .level(log::LevelFilter::Info)
                         .build(),
                 )?;
+            }
+            #[cfg(desktop)]
+            {
+                app.handle()
+                    .plugin(tauri_plugin_updater::Builder::new().build())?;
+                app.handle().plugin(tauri_plugin_process::init())?;
             }
             Ok(())
         })

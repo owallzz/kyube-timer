@@ -8,6 +8,7 @@ import {
   Keyboard,
   ListOrdered,
   Palette,
+  RefreshCw,
   Search,
   Settings as SettingsIcon,
   Shuffle,
@@ -19,6 +20,8 @@ import {
 import type { PuzzleType, Session, Settings, ThemeId } from '../types';
 import { PUZZLES } from '../lib/scrambler';
 import { THEMES } from '../lib/themes';
+import { isTauri } from '../lib/platform';
+import { checkForDesktopUpdate } from '../lib/desktopUpdater';
 
 interface CommandItem {
   id: string;
@@ -208,6 +211,17 @@ export function CommandPalette({
         action: onExportJSON,
       },
     ];
+
+    if (isTauri()) {
+      base.push({
+        id: 'cmd-check-update',
+        label: 'Check for Updates',
+        category: 'Actions',
+        keywords: 'update upgrade new version release desktop',
+        icon: RefreshCw,
+        action: () => void checkForDesktopUpdate({ manual: true }),
+      });
+    }
 
     const puzzleItems: CommandItem[] = PUZZLES.map((p) => ({
       id: `puz-${p.id}`,

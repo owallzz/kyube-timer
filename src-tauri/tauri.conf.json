@@ -57,6 +57,18 @@
       "deb": {
         "depends": []
       }
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDg0RUM4QzcyMTBFQTZBQUIKUldTcmF1b1Fjb3pzaE1wKy9YQklhWjF2Tk4xMS9acDlRZENwV3BuSGJrUjlOK3JqUk9MNzFrSU8K",
+      "endpoints": [
+        "https://github.com/owallzz/kyube-timer/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }

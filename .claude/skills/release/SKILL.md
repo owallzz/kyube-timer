@@ -62,7 +62,8 @@ A draft release can report its tag as `untagged-…` until it is published, so `
 gh api repos/owallzz/kyube-timer/releases --jq '.[] | select(.name == "Kyube Timer vX.Y.Z-rc.N") | {id, tag_name, draft, prerelease, assets: [.assets[].name]}'
 ```
 
-- Expected assets: a universal `.dmg` and `.app.tar.gz`; an `_x64-setup.exe` and `_x64_en-US.msi`; and an `.AppImage`, `.deb` and `.rpm`.
+- Expected assets: a universal `.dmg` and `.app.tar.gz`; an `_x64-setup.exe` and `_x64_en-US.msi`; and an `.AppImage`, `.deb` and `.rpm`. When the `TAURI_SIGNING_PRIVATE_KEY` secret is set, the release also has `.sig` files and a `latest.json`, which is the auto-update manifest. The notes script leaves those out of the download links.
+- Auto-update: installed apps poll `releases/latest/download/latest.json`, and GitHub serves that from the newest **published, non-pre-release** release. RCs never reach users as updates. Publishing a stable release with `make_latest=true` is what ships an update to every install. Before publishing a stable release, check that its `latest.json` exists and lists `darwin-aarch64`, `darwin-x86_64`, `windows-x86_64` and `linux-x86_64`.
 - The notes must start with `## Downloads` and have one section per platform (🍎 macOS, 🪟 Windows, 🐧 Linux).
 - If the notes job failed, or assets were re-uploaded, regenerate the links. This can be re-run safely, because it replaces the block between the `<!-- downloads:start/end -->` markers:
 
@@ -87,5 +88,8 @@ gh api -X PATCH repos/owallzz/kyube-timer/releases/<id> -F draft=false -F prerel
 After publishing, open one link from each platform section and check that it redirects to the download. For example: `curl -sI <link> | head -1` should print a 302.
 
 ## Signing
+
+The auto-update signing key is a separate requirement. If the `TAURI_SIGNING_PRIVATE_KEY` secret is missing, the workflow prints a warning and skips `latest.json`. Such a release cannot update existing installs, so don't publish it as a stable release without asking the user.
+
 
 Signing is optional. When the repository secrets listed in README.md ("Desktop releases") are missing, builds are unsigned and macOS builds are ad-hoc signed. Say this in the summary you give the user, so testers know to expect Gatekeeper and SmartScreen warnings.
