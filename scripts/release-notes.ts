@@ -92,13 +92,16 @@ async function gh(args: string[], input?: string): Promise<string> {
 }
 
 async function findRelease(repo: string, tag: string): Promise<Release> {
-  // The by-tag endpoint skips drafts, so search the list (it includes drafts when authenticated).
+  // The by-tag endpoint skips drafts, so search the list (it includes drafts when
+  // authenticated). A draft may report its tag as "untagged-…", so fall back to
+  // a draft whose name ends with the tag (the workflow names releases "Kyube Timer <tag>").
+  const t = JSON.stringify(tag);
   const out = await gh([
     'api',
     '--paginate',
     `repos/${repo}/releases?per_page=100`,
     '--jq',
-    `.[] | select(.tag_name == ${JSON.stringify(tag)})`,
+    `.[] | select(.tag_name == ${t} or (.draft and ((.name // "") | endswith(" " + ${t}))))`,
   ]);
   const first = out.trim().split('\n')[0];
   if (!first) throw new Error(`No release with tag ${tag} in ${repo}`);

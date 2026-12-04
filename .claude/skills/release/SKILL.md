@@ -56,8 +56,10 @@ git push origin :refs/tags/vX.Y.Z-rc.N && git tag -d vX.Y.Z-rc.N
 
 ## 5. Check the draft
 
+A draft release can report its tag as `untagged-…` until it is published, so `gh release view <tag>` and `gh release edit <tag>` may answer "release not found". Look it up through the API and match the name instead:
+
 ```bash
-gh release view vX.Y.Z-rc.N --json isDraft,isPrerelease,assets --jq '{isDraft,isPrerelease,assets:[.assets[].name]}'
+gh api repos/owallzz/kyube-timer/releases --jq '.[] | select(.name == "Kyube Timer vX.Y.Z-rc.N") | {id, tag_name, draft, prerelease, assets: [.assets[].name]}'
 ```
 
 - Expected assets: a universal `.dmg` and `.app.tar.gz`; an `_x64-setup.exe` and `_x64_en-US.msi`; and an `.AppImage`, `.deb` and `.rpm`.
@@ -73,9 +75,13 @@ gh release view vX.Y.Z-rc.N --json isDraft,isPrerelease,assets --jq '{isDraft,is
 
 ## 6. Publish
 
+Use the release `id` from step 5. Setting `tag_name` again binds the draft to the tag you pushed:
+
 ```bash
-gh release edit vX.Y.Z-rc.N --draft=false            # an RC stays marked as pre-release
-gh release edit vX.Y.Z --draft=false --latest        # stable
+# RC: stays marked as pre-release
+gh api -X PATCH repos/owallzz/kyube-timer/releases/<id> -F draft=false -F prerelease=true -f tag_name=vX.Y.Z-rc.N
+# Stable: marked as the latest release
+gh api -X PATCH repos/owallzz/kyube-timer/releases/<id> -F draft=false -F prerelease=false -f make_latest=true -f tag_name=vX.Y.Z
 ```
 
 After publishing, open one link from each platform section and check that it redirects to the download. For example: `curl -sI <link> | head -1` should print a 302.
