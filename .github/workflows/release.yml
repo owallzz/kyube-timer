@@ -5,6 +5,9 @@ name: Release
 #
 # Cut a release: bump "version" in package.json (src-tauri reads it from
 # there), merge to main, then push a matching tag:  git tag v1.2.3 && git push origin v1.2.3
+# Release candidates: tag vX.Y.Z-rc.N with package.json still at X.Y.Z (MSI
+# versions must be numeric, so the bundles keep the X.Y.Z file names). Any tag
+# with a "-" suffix becomes a pre-release. See .claude/skills/release/SKILL.md.
 #
 # Code signing is optional. Without the secrets listed in README.md
 # ("Desktop releases") the bundles are built unsigned (macOS: ad-hoc signed).
@@ -13,6 +16,10 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to release (vX.Y.Z or vX.Y.Z-rc.N). Defaults to v<package.json version>.
+        required: false
 
 concurrency:
   group: release-${{ github.ref }}
@@ -27,16 +34,25 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
     steps:
       - uses: actions/checkout@v4
       - id: v
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
           version=$(node -p "require('./package.json').version")
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "v$version" ]]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version v$version"
-            exit 1
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then tag="$GITHUB_REF_NAME"; else tag="${INPUT_TAG:-v$version}"; fi
+          if [[ ! "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::Tag $tag is not vX.Y.Z or vX.Y.Z-<pre>"; exit 1
           fi
+          if [[ "${BASH_REMATCH[1]}" != "$version" ]]; then
+            echo "::error::Tag $tag does not match package.json version $version"; exit 1
+          fi
+          prerelease=false; [[ -n "${BASH_REMATCH[2]}" ]] && prerelease=true
+          { echo "version=$version"; echo "tag=$tag"; echo "prerelease=$prerelease"; } >> "$GITHUB_OUTPUT"
+          echo "Releasing $tag (app version $version, prerelease=$prerelease)"
 
   build:
     name: Build (${{ matrix.name }})
@@ -157,15 +173,25 @@ jobs:
         with:
           tauriScript: bun run tauri
           args: ${{ matrix.args }} ${{ env.TAURI_EXTRA_ARGS }}
-          tagName: v__VERSION__
-          releaseName: Kyube Timer v__VERSION__
+          tagName: ${{ needs.check-version.outputs.tag }}
+          releaseName: Kyube Timer ${{ needs.check-version.outputs.tag }}
           releaseBody: |
-            Desktop builds of Kyube Timer v__VERSION__.
+            Desktop builds of Kyube Timer ${{ needs.check-version.outputs.tag }}.
 
-            - **macOS** (universal, Apple Silicon + Intel): `.dmg`
-            - **Windows** (x64): `.msi` or `-setup.exe`
-            - **Linux** (x64): `.AppImage`, `.deb` or `.rpm`
-
-            Unsigned builds: on macOS right-click → Open the first time; on Windows choose "More info → Run anyway".
+            **First launch of unsigned builds:** on macOS, right-click the app → Open (or run `xattr -cr "/Applications/Kyube Timer.app"`); on Windows, choose "More info → Run anyway" in SmartScreen.
           releaseDraft: true
-          prerelease: false
+          prerelease: ${{ needs.check-version.outputs.prerelease == 'true' }}
+
+  notes:
+    name: Add download links to release notes
+    needs: [check-version, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Prepend platform-grouped download links
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bun scripts/release-notes.ts "${{ needs.check-version.outputs.tag }}" --repo "$GITHUB_REPOSITORY"

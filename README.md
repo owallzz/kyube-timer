@@ -61,7 +61,9 @@ Smart Cube Studio shows "not supported" in the desktop app (the demo solve still
 
 1. Bump `version` in `package.json` (the Tauri app reads its version from there) and merge to `main`.
 2. Tag and push: `git tag v1.2.3 && git push origin v1.2.3`. The workflow fails fast if the tag doesn't match `package.json`. It can also be started by hand from the Actions tab (`workflow_dispatch`).
-3. Check the draft release, then publish it.
+3. Check the draft release, then publish it. A `notes` job puts download links, grouped by platform, at the top of the release notes (`scripts/release-notes.ts`).
+
+**Release candidates:** tag `vX.Y.Z-rc.N` while `package.json` stays at `X.Y.Z` (MSI versions must be numeric, so the bundle file names keep `X.Y.Z`). Tags with a `-` suffix are published as pre-releases. The step-by-step process (also for Claude Code) is in `.claude/skills/release/SKILL.md`.
 
 Signing is optional. Without these repository secrets the bundles are unsigned (macOS builds are ad-hoc signed, so users right-click → Open the first time; Windows shows SmartScreen's "More info → Run anyway").
 
