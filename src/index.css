@@ -302,6 +302,25 @@ select:focus-visible {
 
 @layer components {
 
+  /*
+   * Compact control: >= 32px with a mouse (WCAG 2.2 target size),
+   * 44px on touch screens (Apple HIG / Material).
+   */
+  .tap-target {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2rem;
+    min-height: 2rem;
+  }
+
+  @media (pointer: coarse) {
+    .tap-target {
+      min-width: 2.75rem;
+      min-height: 2.75rem;
+    }
+  }
+
   /* Icon-only control: guaranteed hit area (40px pointer / 44px touch) */
   .icon-btn {
     display: inline-flex;

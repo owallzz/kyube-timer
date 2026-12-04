@@ -263,7 +263,7 @@ export function Sidebar({
               />
               <button aria-label="Save session name"
                 type="submit"
-                className="p-1.5 rounded-lg cursor-pointer"
+                className="tap-target p-1.5 rounded-lg cursor-pointer"
                 style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
               >
                 <Check className="w-3.5 h-3.5" />
@@ -271,7 +271,7 @@ export function Sidebar({
               <button aria-label="Cancel rename"
                 type="button"
                 onClick={() => setRenaming(false)}
-                className="p-1.5 rounded-lg cursor-pointer"
+                className="tap-target p-1.5 rounded-lg cursor-pointer"
                 style={{ backgroundColor: 'var(--surface)' }}
               >
                 <X className="w-3.5 h-3.5" />
@@ -363,7 +363,7 @@ export function Sidebar({
                       />
                       <button aria-label="Save"
                         type="submit"
-                        className="p-1.5 rounded-lg cursor-pointer"
+                        className="tap-target p-1.5 rounded-lg cursor-pointer"
                         style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
                       >
                         <Check className="w-3 h-3" />
@@ -389,7 +389,7 @@ export function Sidebar({
           <button aria-label="Close session drawer"
             type="button"
             onClick={onCloseMobile}
-            className="lg:hidden p-2 rounded-xl cursor-pointer"
+            className="tap-target lg:hidden p-2 rounded-xl cursor-pointer"
             style={{ backgroundColor: 'var(--surface)', color: 'var(--text-secondary)' }}
           >
             <X className="w-4 h-4" />
@@ -406,7 +406,7 @@ export function Sidebar({
                 setRenaming(true);
               }}
               title="Rename session" aria-label="Rename session"
-              className="p-1.5 rounded-lg text-xs transition-colors hover:opacity-100 opacity-70 cursor-pointer"
+              className="tap-target p-1.5 rounded-lg text-xs transition-colors hover:opacity-100 opacity-70 cursor-pointer"
               style={{ color: 'var(--text-secondary)' }}
             >
               <Edit2 className="w-3.5 h-3.5" />
@@ -416,7 +416,7 @@ export function Sidebar({
               onClick={onCopySummary}
               disabled={activeSession.solves.length === 0}
               title="Copy shareable session summary" aria-label="Copy shareable session summary"
-              className="p-1.5 rounded-lg text-xs transition-colors hover:opacity-100 opacity-70 disabled:opacity-25 cursor-pointer"
+              className="tap-target p-1.5 rounded-lg text-xs transition-colors hover:opacity-100 opacity-70 disabled:opacity-25 cursor-pointer"
               style={{ color: 'var(--text-secondary)' }}
             >
               <Copy className="w-3.5 h-3.5" />
@@ -433,7 +433,7 @@ export function Sidebar({
               }}
               disabled={activeSession.solves.length === 0}
               title="Clear all solves in session" aria-label="Clear all solves in session"
-              className="p-1.5 rounded-lg text-xs transition-colors hover:opacity-100 opacity-70 disabled:opacity-25 cursor-pointer"
+              className="tap-target p-1.5 rounded-lg text-xs transition-colors hover:opacity-100 opacity-70 disabled:opacity-25 cursor-pointer"
               style={{ color: 'var(--text-secondary)' }}
             >
               <Eraser className="w-3.5 h-3.5" />
@@ -447,7 +447,7 @@ export function Sidebar({
                   }
                 }}
                 title="Delete session" aria-label="Delete session"
-                className="p-1.5 rounded-lg text-xs transition-colors hover:opacity-100 opacity-70 cursor-pointer"
+                className="tap-target p-1.5 rounded-lg text-xs transition-colors hover:opacity-100 opacity-70 cursor-pointer"
                 style={{ color: 'var(--danger)' }}
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -559,7 +559,7 @@ export function Sidebar({
             <button
               type="button"
               onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
-              className="p-1 rounded-md cursor-pointer transition-colors"
+              className="tap-target p-1 rounded-md cursor-pointer transition-colors"
               style={{ color: selectMode ? 'var(--accent)' : 'var(--text-muted)' }}
               title={selectMode ? 'Exit bulk select' : 'Bulk select solves (move / delete)'} aria-label={selectMode ? 'Exit bulk select' : 'Bulk select solves (move / delete)'}
             >
@@ -572,7 +572,7 @@ export function Sidebar({
               setShowSearch((s) => !s);
               if (showSearch) setSearchQuery('');
             }}
-            className="p-1 rounded-md cursor-pointer transition-colors"
+            className="tap-target p-1 rounded-md cursor-pointer transition-colors"
             style={{ color: showSearch ? 'var(--accent)' : 'var(--text-muted)' }}
             title="Filter solves" aria-label="Filter solves"
           >
