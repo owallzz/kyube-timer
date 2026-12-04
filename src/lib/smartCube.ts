@@ -3,6 +3,7 @@
 
 import type { CubeState, FaceId } from './cubeState';
 import { isCubeSolvedState } from './cubeState';
+import { isTauri } from './platform';
 
 export type SmartCubeProtocol = 'giiker' | 'gocube' | 'gan' | 'qiyi' | 'demo';
 
@@ -61,6 +62,9 @@ class SmartCubeManager {
   private lastGiikerMoves: number[] | null = null;
 
   isSupported(): boolean {
+    // No desktop webview (WebView2 / WKWebView / WebKitGTK) provides the Web
+    // Bluetooth device chooser, so treat the Tauri app as unsupported.
+    if (isTauri()) return false;
     return typeof navigator !== 'undefined' && 'bluetooth' in navigator;
   }
 

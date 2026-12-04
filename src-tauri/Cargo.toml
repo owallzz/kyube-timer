@@ -1,0 +1,31 @@
+[package]
+name = "kyube-timer"
+version = "1.0.0"
+description = "Kyube Timer — precision speedcubing timer (desktop shell)"
+authors = ["Kyube Timer contributors"]
+license = ""
+repository = "https://github.com/owallzz/kyube-timer"
+edition = "2021"
+rust-version = "1.77.2"
+
+[lib]
+# The `_lib` suffix avoids a name clash with the binary on Windows (cargo#8519).
+name = "kyube_timer_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+serde_json = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+log = "0.4"
+tauri = { version = "2", features = [] }
+tauri-plugin-log = "2"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

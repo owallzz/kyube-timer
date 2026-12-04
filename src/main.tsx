@@ -2,22 +2,35 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
-import { registerSW } from 'virtual:pwa-register';
 import './index.css';
 import { App } from './App';
+import { isTauri } from './lib/platform';
 
-// Register offline-first PWA service worker with lifecycle hooks
-const updateSW = registerSW({
-  immediate: true,
-  onOfflineReady() {
-    window.dispatchEvent(new CustomEvent('kyube:offline-ready'));
-  },
-  onNeedRefresh() {
-    window.dispatchEvent(
-      new CustomEvent('kyube:update-ready', { detail: { reload: () => updateSW(true) } })
-    );
-  },
-});
+if (isTauri()) {
+  // The desktop build ships its assets inside the binary and updates through new
+  // releases, so a service worker adds nothing and would only pin stale caches
+  // (and custom schemes like tauri:// don't support SW registration anyway).
+  // Clean up any worker left from an older build just in case.
+  navigator.serviceWorker
+    ?.getRegistrations()
+    .then((regs) => regs.forEach((r) => r.unregister()))
+    .catch(() => {});
+} else {
+  // Register offline-first PWA service worker with lifecycle hooks
+  import('virtual:pwa-register').then(({ registerSW }) => {
+    const updateSW = registerSW({
+      immediate: true,
+      onOfflineReady() {
+        window.dispatchEvent(new CustomEvent('kyube:offline-ready'));
+      },
+      onNeedRefresh() {
+        window.dispatchEvent(
+          new CustomEvent('kyube:update-ready', { detail: { reload: () => updateSW(true) } })
+        );
+      },
+    });
+  });
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
