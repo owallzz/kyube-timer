@@ -36,6 +36,8 @@ import {
   loadSessions,
   loadSettings,
   parseImportedJSON,
+  prepareImportedSessions,
+  ensureUniqueIds,
   saveActiveSessionId,
   saveSessions,
   saveSettings,
@@ -490,16 +492,21 @@ export function App() {
 
   const handleDeleteSession = useCallback(
     (id: string) => {
+      if (sessions.length <= 1) return;
+      const idx = sessions.findIndex((s) => s.id === id);
+      if (idx === -1) return;
+      // Remove exactly one session, never all sessions sharing an id, and never the last one.
       setSessions((prev) => {
-        if (prev.length <= 1) return prev;
-        const next = prev.filter((s) => s.id !== id);
-        if (id === activeSession.id) {
-          setActiveSessionId(next[0].id);
-        }
-        return next;
+        const i = prev.findIndex((s) => s.id === id);
+        if (prev.length <= 1 || i === -1) return prev;
+        return prev.filter((_, j) => j !== i);
       });
+      if (id === activeSession.id) {
+        const fallback = sessions[idx + 1] ?? sessions[idx - 1];
+        if (fallback) setActiveSessionId(fallback.id);
+      }
     },
-    [activeSession.id]
+    [sessions, activeSession.id]
   );
 
   const handleClearSession = useCallback(
@@ -825,8 +832,11 @@ export function App() {
         return;
       }
 
-      setSessions((prev) => [...prev, ...parsed.sessions]);
-      setActiveSessionId(parsed.sessions[0].id);
+      // Imported ids may already exist here (the default sessions have fixed ids,
+      // and re-importing a backup repeats them), so give collisions fresh ids.
+      const imported = prepareImportedSessions(sessions, parsed.sessions);
+      setSessions((prev) => ensureUniqueIds([...prev, ...imported]));
+      setActiveSessionId(imported[0].id);
       if (parsed.settings) {
         setSettings((prev) => ({ ...prev, ...parsed.settings }));
       }
@@ -837,7 +847,7 @@ export function App() {
         variant: 'success',
       });
     },
-    [pushToast]
+    [pushToast, sessions]
   );
 
   const handlePracticeAlgorithm = useCallback(
