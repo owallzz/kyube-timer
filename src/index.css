@@ -332,3 +332,23 @@ input[type="range"].studio-slider::-webkit-slider-thumb:hover {
     width: 100%;
   }
 }
+
+/* ── Desktop (Tauri) custom title bar ─────────────────────────────────────── */
+.titlebar-btn {
+  color: var(--text-secondary);
+  background-color: transparent;
+}
+.titlebar-btn:hover {
+  background-color: var(--surface-hover);
+  color: var(--text);
+}
+.titlebar-btn-close:hover {
+  background-color: #e81123;
+  color: #fff;
+}
+
+/* Full-screen overlays (modals, drawers) start below the title bar so the
+   window can still be dragged, minimized or closed while one is open. */
+html.has-titlebar .fixed.inset-0 {
+  top: var(--titlebar-height);
+}
