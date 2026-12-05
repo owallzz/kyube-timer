@@ -61,6 +61,60 @@ export function createId(prefix = 'id'): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
+function freshId(prefix: string, taken: Set<string>): string {
+  let id = createId(prefix);
+  while (taken.has(id)) id = createId(prefix);
+  return id;
+}
+
+/**
+ * Gives every session and every solve a unique id. The first occurrence of an id
+ * keeps it; later duplicates get a fresh id. Returns the same array when nothing
+ * needed changing.
+ *
+ * Duplicate ids come from importing a Kyube backup whose sessions already exist
+ * here. The default sessions have fixed ids, so this happens with almost any
+ * backup. With duplicate ids, deleting one session deleted every copy of it, and
+ * deleting the last pair left no sessions at all, which blanked the app.
+ */
+export function ensureUniqueIds(sessions: Session[], taken: Set<string> = new Set()): Session[] {
+  const solveIds = new Set<string>();
+  let changed = false;
+  const result = sessions.map((session) => {
+    let sessionChanged = false;
+    let id = session.id;
+    if (!id || taken.has(id)) {
+      id = freshId('sess', taken);
+      sessionChanged = true;
+    }
+    taken.add(id);
+
+    const solves = session.solves.map((solve) => {
+      if (solve.id && !solveIds.has(solve.id)) {
+        solveIds.add(solve.id);
+        return solve;
+      }
+      sessionChanged = true;
+      const solveId = freshId('sol', solveIds);
+      solveIds.add(solveId);
+      return { ...solve, id: solveId };
+    });
+
+    if (!sessionChanged) return session;
+    changed = true;
+    return { ...session, id, solves };
+  });
+  return changed ? result : sessions;
+}
+
+/**
+ * Prepares imported sessions for appending to `existing`: any session or solve
+ * id that is already in use (or repeated within the import) gets a fresh one.
+ */
+export function prepareImportedSessions(existing: Session[], imported: Session[]): Session[] {
+  return ensureUniqueIds([...existing, ...imported]).slice(existing.length);
+}
+
 export function createDefaultSessions(): Session[] {
   const now = Date.now();
   return [
@@ -94,7 +148,8 @@ export function loadSessions(): Session[] {
     if (!raw) return createDefaultSessions();
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed) || parsed.length === 0) return createDefaultSessions();
-    return parsed;
+    // Repairs data saved by older versions that allowed duplicate ids on import.
+    return ensureUniqueIds(parsed);
   } catch {
     return createDefaultSessions();
   }
