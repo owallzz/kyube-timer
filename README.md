@@ -27,3 +27,70 @@ bun test         # Run unit tests
 bun run build    # Typecheck & build static PWA to dist/
 bun run preview  # Preview production static PWA
 ```
+
+## Desktop app (Tauri v2)
+
+The same frontend is packaged as a native desktop app with [Tauri v2](https://v2.tauri.app) (`src-tauri/`). It needs a [Rust toolchain](https://rustup.rs) plus the [Tauri platform prerequisites](https://v2.tauri.app/start/prerequisites/) (WebView2 on Windows, Xcode CLT on macOS, WebKitGTK 4.1 on Linux).
+
+```bash
+bun run tauri:dev    # Vite dev server on :5173 inside a native window
+bun run tauri:build  # Release build + installers in src-tauri/target/release/bundle/
+bun run tauri:icon   # Regenerate src-tauri/icons/ from assets/icon.svg
+```
+
+The PWA service worker is not registered inside the desktop app (`src/lib/platform.ts` → `isTauri()`); assets ship inside the binary and updates come through new releases.
+
+### Auto-updates
+
+The desktop app updates itself with [`tauri-plugin-updater`](https://v2.tauri.app/plugin/updater/) (`src/lib/desktopUpdater.ts`):
+
+- About 8 seconds after launch, and then every 6 hours, it fetches `latest.json` from the **latest published, non-pre-release** GitHub Release (`releases/latest/download/latest.json`). Pre-releases (RCs) are never offered as updates.
+- When a newer version exists, a toast offers **Install & restart**. Nothing installs until the user clicks it. Users can also run **Check for Updates** from the `Ctrl+K` palette.
+- Every update is verified against the public key in `src-tauri/tauri.conf.json` (`plugins.updater.pubkey`) before it is installed.
+- Updates work for the macOS `.app`, the Windows installer (NSIS, passive mode) and the Linux **AppImage**. The `.deb` and `.rpm` packages don't self-update; users reinstall them from the release.
+
+The release workflow signs update bundles and uploads `latest.json` when the `TAURI_SIGNING_PRIVATE_KEY` secret is set. Without that secret it still builds, but publishes no update manifest. **Keep the private key safe:** if it is lost, existing installs can never verify another update, and users have to reinstall by hand. To rotate the key, generate a new pair with `bun run tauri signer generate -w ~/.tauri/kyube-timer-updater.key`, put the new `.pub` contents into `plugins.updater.pubkey`, and update both secrets.
+
+### Webview limitations
+
+The desktop app runs in the OS webview (WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux), not Chrome, so some browser features differ from the web app:
+
+| Feature | Windows (WebView2) | macOS (WKWebView) | Linux (WebKitGTK) |
+| --- | --- | --- | --- |
+| Bluetooth smart cubes (Web Bluetooth) | ❌ | ❌ | ❌ |
+| Stackmat audio input (`getUserMedia`) | ✅ (permission prompt) | ✅ macOS 12+ (mic prompt) | ⚠️ depends on WebKitGTK build/permissions |
+| Screen Wake Lock | ✅ | ⚠️ newer macOS only | ❌ (silently ignored) |
+| Spoken inspection alerts (`speechSynthesis`) | ✅ | ✅ | ⚠️ often unavailable (silent) |
+| Vibration / haptics | ❌ (no-op on desktop) | ❌ | ❌ |
+| Install prompt, PWA app shortcuts | n/a | n/a | n/a |
+
+Smart Cube Studio shows "not supported" in the desktop app (the demo solve still works); use the web app in Chrome or Edge for smart cubes. Solves are stored in the webview's own storage, separate from the browser PWA; move them with JSON export/import.
+
+### Desktop releases
+
+`.github/workflows/release.yml` builds macOS (universal `.dmg`), Windows x64 (`.msi`, NSIS `-setup.exe`) and Linux x64 (`.AppImage`, `.deb`, `.rpm`) and attaches them to a **draft** GitHub Release.
+
+1. Bump `version` in `package.json` (the Tauri app reads its version from there) and merge to `main`.
+2. Tag and push: `git tag v1.2.3 && git push origin v1.2.3`. The workflow fails fast if the tag doesn't match `package.json`. It can also be started by hand from the Actions tab (`workflow_dispatch`).
+3. Check the draft release, then publish it. A `notes` job puts download links, grouped by platform, at the top of the release notes (`scripts/release-notes.ts`).
+
+**Release candidates:** tag `vX.Y.Z-rc.N` while `package.json` stays at `X.Y.Z` (MSI versions must be numeric, so the bundle file names keep `X.Y.Z`). Tags with a `-` suffix are published as pre-releases. The step-by-step process (also for Claude Code) is in `.claude/skills/release/SKILL.md`.
+
+Signing is optional. Without these repository secrets the bundles are unsigned (macOS builds are ad-hoc signed, so users right-click → Open the first time; Windows shows SmartScreen's "More info → Run anyway").
+
+| Secret | Purpose |
+| --- | --- |
+| `APPLE_CERTIFICATE` | Base64 of the exported Developer ID Application `.p12` |
+| `APPLE_CERTIFICATE_PASSWORD` | Password of that `.p12` |
+| `APPLE_SIGNING_IDENTITY` | e.g. `Developer ID Application: Name (TEAMID)` |
+| `APPLE_ID` | Apple ID email used for notarization |
+| `APPLE_PASSWORD` | App-specific password for that Apple ID |
+| `APPLE_TEAM_ID` | Apple Developer Team ID |
+| `WINDOWS_CERTIFICATE` | Base64 of the Authenticode code-signing `.pfx` |
+| `WINDOWS_CERTIFICATE_PASSWORD` | Password of that `.pfx` |
+| `TAURI_SIGNING_PRIVATE_KEY` | Contents of the updater private key (`~/.tauri/kyube-timer-updater.key`). Needed for auto-updates (`latest.json` and `.sig` files) |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Password of that key |
+
+macOS signing turns on when `APPLE_CERTIFICATE` is set; notarization also needs all three of `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`. Windows signing turns on when `WINDOWS_CERTIFICATE` is set (the certificate is imported on the runner and passed to Tauri by thumbprint, timestamped via DigiCert).
+
+`.github/workflows/ci.yml` runs typecheck, tests and the web build on every PR and push to `main`, then a full unsigned Tauri build on Ubuntu, macOS and Windows (bundles are kept as workflow artifacts for 7 days).

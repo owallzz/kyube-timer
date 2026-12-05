@@ -29,6 +29,7 @@ import { invertAlgorithm } from '../lib/algorithms';
 import { formatTime } from '../lib/format';
 import { soundEngine } from '../lib/audio';
 import { Cube3DView, type LiveMoveAnimation } from './Cube3DView';
+import { isTauri } from '../lib/platform';
 
 interface SmartCubeModalProps {
   open: boolean;
@@ -393,7 +394,9 @@ export function SmartCubeModal({
                 </div>
                 <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
                   {!btSupported
-                    ? 'Web Bluetooth requires Chrome, Edge, or Bluefy (iOS)'
+                    ? isTauri()
+                      ? 'Smart cubes need Web Bluetooth: open the web app in Chrome or Edge'
+                      : 'Web Bluetooth requires Chrome, Edge, or Bluefy (iOS)'
                     : 'Pair your hardware cube or run a live simulated solve'}
                 </div>
               </div>

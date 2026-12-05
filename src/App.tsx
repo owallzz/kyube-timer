@@ -60,6 +60,11 @@ import { CommandPalette } from './components/CommandPalette';
 import { ConfettiOverlay } from './components/ConfettiOverlay';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { ToastContainer } from './components/Toast';
+import {
+  startDesktopUpdater,
+  type UpdateReadyDetail,
+  type UpdateStatusDetail,
+} from './lib/desktopUpdater';
 
 // Lazy-loaded feature studios for lightning-fast initial PWA cold start (still 100% Workbox precached offline!)
 const AnalyticsModal = lazy(() =>
@@ -316,7 +321,7 @@ export function App() {
     }, durationMs);
   }, []);
 
-  // PWA Service Worker lifecycle notifications
+  // PWA Service Worker + desktop auto-updater notifications
   useEffect(() => {
     const onOfflineReady = () => {
       pushToast({
@@ -326,23 +331,32 @@ export function App() {
       });
     };
     const onUpdateReady = (e: Event) => {
-      const detail = (e as CustomEvent<{ reload: () => void }>).detail;
+      const detail = (e as CustomEvent<UpdateReadyDetail>).detail;
+      const desktop = Boolean(detail?.title);
       pushToast(
         {
-          title: 'Update available',
-          description: 'A newer version of Kyube Timer is ready.',
-          actionLabel: 'Reload',
+          title: detail?.title ?? 'Update available',
+          description: detail?.description ?? 'A newer version of Kyube Timer is ready.',
+          actionLabel: detail?.actionLabel ?? 'Reload',
           onAction: () => detail?.reload?.(),
         },
-        12000
+        // Desktop updates restart the app, so give the user time to finish a solve first.
+        desktop ? 30000 : 12000
       );
+    };
+    const onUpdateStatus = (e: Event) => {
+      const detail = (e as CustomEvent<UpdateStatusDetail>).detail;
+      if (detail) pushToast(detail, detail.variant === 'warning' ? 8000 : 3600);
     };
 
     window.addEventListener('kyube:offline-ready', onOfflineReady);
     window.addEventListener('kyube:update-ready', onUpdateReady);
+    window.addEventListener('kyube:update-status', onUpdateStatus);
+    startDesktopUpdater();
     return () => {
       window.removeEventListener('kyube:offline-ready', onOfflineReady);
       window.removeEventListener('kyube:update-ready', onUpdateReady);
+      window.removeEventListener('kyube:update-status', onUpdateStatus);
     };
   }, [pushToast]);
 
