@@ -1004,7 +1004,7 @@ export function App() {
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
         {/* Top Studio App Bar */}
         <header
-          className={`chrome-transition h-14 px-3 sm:px-5 flex items-center justify-between gap-3 shrink-0 ${
+          className={`chrome-transition @container h-14 px-3 sm:px-5 flex items-center justify-between gap-3 shrink-0 ${
             focusDimmed ? 'opacity-0 pointer-events-none -translate-y-2' : 'opacity-100 translate-y-0'
           }`}
           style={{
@@ -1013,12 +1013,12 @@ export function App() {
           }}
         >
           {/* Left: Sidebar toggle + Brand + Collapsed Session Pill */}
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0 overflow-hidden">
             <button
               type="button"
               onClick={() => updateSettings({ sidebarCollapsed: !settings.sidebarCollapsed })}
               title="Toggle sidebar ([)"
-              className="hidden lg:inline-flex p-2 rounded-xl transition-colors cursor-pointer row-hover"
+              className="hidden lg:inline-flex shrink-0 p-2 rounded-xl transition-colors cursor-pointer row-hover"
               style={{
                 backgroundColor: settings.sidebarCollapsed ? 'var(--accent-soft)' : 'transparent',
                 border: '1px solid var(--border)',
@@ -1031,7 +1031,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setMobileSidebarOpen(true)}
-              className="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
+              className="lg:hidden inline-flex shrink-0 items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
               style={{
                 backgroundColor: 'var(--surface)',
                 border: '1px solid var(--border)',
@@ -1042,7 +1042,7 @@ export function App() {
               <span className="font-mono-timer">{activeSession.solves.length}</span>
             </button>
 
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               <img src="/icon.svg" alt="" className="w-7 h-7 rounded-lg shadow-xs" />
               <span className="font-bold tracking-tight text-sm sm:text-base hidden sm:inline">
                 Kyube
@@ -1054,7 +1054,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => updateSettings({ sidebarCollapsed: false })}
-                className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer"
+                className="hidden @min-[1220px]:inline-flex min-w-0 items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer"
                 style={{
                   backgroundColor: 'var(--surface)',
                   border: '1px solid var(--border)',
@@ -1093,7 +1093,7 @@ export function App() {
 
           {/* Center: Cohesive Segmented Mode Capsule */}
           <div
-            className="hidden md:inline-flex items-center p-0.5 rounded-xl"
+            className="hidden @min-[620px]:inline-flex shrink-0 items-center p-0.5 rounded-xl"
             style={{
               backgroundColor: 'var(--surface)',
               border: '1px solid var(--border)',
@@ -1110,7 +1110,7 @@ export function App() {
               }}
             >
               <TimerIcon className="w-3.5 h-3.5" />
-              <span>15s WCA</span>
+              <span className="hidden @min-[940px]:inline">15s WCA</span>
             </button>
             <button
               type="button"
@@ -1123,7 +1123,7 @@ export function App() {
               }}
             >
               <Trophy className="w-3.5 h-3.5" />
-              <span>Comp</span>
+              <span className="hidden @min-[940px]:inline">Comp</span>
             </button>
             <button
               type="button"
@@ -1133,7 +1133,7 @@ export function App() {
               style={{ color: 'var(--text-secondary)' }}
             >
               <Box className="w-3.5 h-3.5" />
-              <span>Virtual</span>
+              <span className="hidden @min-[940px]:inline">Virtual</span>
             </button>
             <button
               type="button"
@@ -1143,7 +1143,7 @@ export function App() {
               style={{ color: 'var(--text-secondary)' }}
             >
               <Swords className="w-3.5 h-3.5" />
-              <span>1v1</span>
+              <span className="hidden @min-[940px]:inline">1v1</span>
             </button>
             <button
               type="button"
@@ -1153,18 +1153,18 @@ export function App() {
               style={{ color: 'var(--text-secondary)' }}
             >
               <Bluetooth className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">Smart</span>
+              <span className="hidden @min-[940px]:inline">Smart</span>
             </button>
           </div>
 
           {/* Right: Quick Search + Primary Utility Actions */}
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             {/* Mobile compact WCA 15s + Comp toggles */}
             <button
               type="button"
               onClick={() => updateSettings({ inspectionEnabled: !settings.inspectionEnabled })}
               title="Toggle WCA 15s Inspection"
-              className="md:hidden inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
+              className="@min-[620px]:hidden inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
               style={{
                 backgroundColor: settings.inspectionEnabled ? 'rgba(245,158,11,0.18)' : 'var(--surface)',
                 color: settings.inspectionEnabled ? 'var(--warn)' : 'var(--text-secondary)',
@@ -1179,17 +1179,17 @@ export function App() {
               type="button"
               onClick={() => setCommandPaletteOpen(true)}
               title="Command Palette (Ctrl+K)"
-              className="inline-flex items-center gap-2 px-2 xl:px-2.5 py-1.5 rounded-xl text-xs cursor-pointer row-hover"
+              className="inline-flex items-center gap-2 px-2 @min-[1100px]:px-2.5 py-1.5 rounded-xl text-xs cursor-pointer row-hover"
               style={{
                 backgroundColor: 'var(--surface)',
                 border: '1px solid var(--border)',
                 color: 'var(--text-muted)',
               }}
             >
-              <Command className="w-3.5 h-3.5 xl:w-3 xl:h-3" />
-              <span className="hidden xl:inline">Actions</span>
+              <Command className="w-3.5 h-3.5 @min-[1100px]:w-3 @min-[1100px]:h-3" />
+              <span className="hidden @min-[1100px]:inline">Actions</span>
               <kbd
-                className="hidden xl:inline font-mono-timer text-[10px] px-1.5 py-0.5 rounded"
+                className="hidden @min-[1100px]:inline font-mono-timer text-[10px] px-1.5 py-0.5 rounded"
                 style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-secondary)' }}
               >
                 Ctrl+K
@@ -1211,7 +1211,7 @@ export function App() {
                 style={{ color: 'var(--text-secondary)' }}
               >
                 <Award className="w-3.5 h-3.5" />
-                <span className="hidden xl:inline">Records</span>
+                <span className="hidden @min-[1100px]:inline">Records</span>
               </button>
 
               <button
@@ -1222,7 +1222,7 @@ export function App() {
                 style={{ color: 'var(--text-secondary)' }}
               >
                 <BarChart3 className="w-3.5 h-3.5" />
-                <span className="hidden lg:inline">Analytics</span>
+                <span className="hidden @min-[740px]:inline">Analytics</span>
               </button>
 
               <button
@@ -1233,7 +1233,7 @@ export function App() {
                 style={{ color: 'var(--text-secondary)' }}
               >
                 <Wrench className="w-3.5 h-3.5" />
-                <span className="hidden lg:inline">Tools</span>
+                <span className="hidden @min-[740px]:inline">Tools</span>
               </button>
 
               <button
@@ -1269,7 +1269,7 @@ export function App() {
                 }}
               >
                 <Download className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Install</span>
+                <span className="hidden @min-[1100px]:inline">Install</span>
               </button>
             )}
           </div>
