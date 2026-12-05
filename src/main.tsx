@@ -5,6 +5,7 @@ import '@fontsource-variable/jetbrains-mono';
 import './index.css';
 import { App } from './App';
 import { isTauri } from './lib/platform';
+import { TITLEBAR_HEIGHT, TitleBar } from './components/TitleBar';
 
 if (isTauri()) {
   // The desktop build ships its assets inside the binary and updates through new
@@ -32,8 +33,23 @@ if (isTauri()) {
   });
 }
 
+const desktop = isTauri();
+if (desktop) {
+  document.documentElement.classList.add('has-titlebar');
+  document.documentElement.style.setProperty('--titlebar-height', `${TITLEBAR_HEIGHT}px`);
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    {desktop ? (
+      <div className="h-full flex flex-col">
+        <TitleBar />
+        <div className="flex-1 min-h-0">
+          <App />
+        </div>
+      </div>
+    ) : (
+      <App />
+    )}
   </StrictMode>
 );

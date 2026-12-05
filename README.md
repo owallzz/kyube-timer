@@ -40,6 +40,12 @@ bun run tauri:icon   # Regenerate src-tauri/icons/ from assets/icon.svg
 
 The PWA service worker is not registered inside the desktop app (`src/lib/platform.ts` → `isTauri()`); assets ship inside the binary and updates come through new releases.
 
+The desktop window draws its own **title bar** (`src/components/TitleBar.tsx`), and the window frame is set up per platform in `src-tauri/src/lib.rs`:
+
+- On macOS the native traffic lights sit over an overlay title bar, with the title centred.
+- On Windows and Linux the native frame is removed, and the bar draws minimize, maximize/restore and close buttons.
+- Dragging the bar moves the window and double-clicking it maximizes. Full-screen overlays such as modals start below the bar, so the window stays movable and closable.
+
 ### Auto-updates
 
 The desktop app updates itself with [`tauri-plugin-updater`](https://v2.tauri.app/plugin/updater/) (`src/lib/desktopUpdater.ts`):
